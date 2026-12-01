@@ -132,7 +132,7 @@ test('maintenance archive tooling preserves exact recovery format and refuses ov
 });
 test('maintenance workflow is default-off, main-only and has no production mutation or keepalive commands',async()=>{
  const workflow=await readFile(new URL('../../.github/workflows/fishing-maintenance.yml',import.meta.url),'utf8');
- assert.match(workflow,/cron: '0 4 1 \* \*'/);
+ assert.match(workflow,/cron: '17 4 1 \* \*'/);
  assert.match(workflow,/timezone: 'America\/Los_Angeles'/);
  assert.match(workflow,/vars\.FISH_MAINTENANCE_ENABLED == 'true'/);
  assert.match(workflow,/vars\.FISH_MAINTENANCE_MONTHLY == 'true'/);
