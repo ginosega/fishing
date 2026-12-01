@@ -6,7 +6,7 @@ Cloudflare D1 and private R2 hold authoritative content. GitHub stores software,
 
 | Activity | Frequency | Execution |
 | --- | --- | --- |
-| Backup, orphan detection and results report | First day of each month, 4 a.m. Pacific | GitHub-hosted, automatic |
+| Backup, orphan detection and results report | First day of each month, 4:17 a.m. Pacific | GitHub-hosted, automatic |
 | On-demand orphan detection | As needed | Manual audit mode |
 | On-demand backup and audit | After cleanup or before major changes | Manual complete mode |
 | Orphan cleanup and retention review | As needed | ChatGPT-assisted, explicit approval |
