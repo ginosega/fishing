@@ -1,0 +1,15 @@
+name: Temporary maintenance scheduler probe
+on:
+  schedule:
+    - cron: '23,43 * * * *'
+permissions: {}
+jobs:
+  probe:
+    if: ${{ github.repository == 'ginosega/fishing' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Record scheduler trigger
+        run: |
+          printf 'Scheduled event received at %s UTC\n' "$(date -u +%FT%TZ)"
+          printf 'No production operations performed.\n' >> "$GITHUB_STEP_SUMMARY"
