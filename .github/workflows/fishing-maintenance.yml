@@ -1,8 +1,5 @@
 name: Fishing Companion Maintenance
 on:
-  schedule:
-    - cron: '17 4 1 * *'
-      timezone: 'America/Los_Angeles'
   workflow_dispatch:
     inputs:
       mode:
@@ -16,9 +13,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   maintenance:
-    # Both variables are deliberately unset/false until separately approved activation.
-    # First enable manual runs only, then enable monthly after owner acceptance.
-    if: ${{ github.repository == 'ginosega/fishing' && github.ref == 'refs/heads/main' && vars.FISH_MAINTENANCE_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || vars.FISH_MAINTENANCE_MONTHLY == 'true') }}
+    # Owner-approved manual-only maintenance; keep the execution kill switch.
+    if: ${{ github.repository == 'ginosega/fishing' && github.ref == 'refs/heads/main' && vars.FISH_MAINTENANCE_ENABLED == 'true' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -66,9 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           w="$RUNNER_TEMP/fish-maintenance"
-          kind=manual
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then kind=monthly; fi
-          tag="fishing-backup-$kind-$(date +%F)-$GITHUB_RUN_ID"
+          tag="fishing-backup-manual-$(date +%F)-$GITHUB_RUN_ID"
           printf '%s\n' "$tag" > "$w/tag"
           python -I backups/verify-archive.py "$w/stage" "$w/$tag.zip"
       - name: Publish verified recovery archive and verify independent download
@@ -121,7 +115,7 @@ jobs:
             if [[ -f "$w/verified-release" ]]; then
               tag="$(cat "$w/verified-release")"
               printf '\n\nBackup: PASS — independent published ZIP checksum verified. [Recovery archive](https://github.com/%s/releases/tag/%s)\n' "$GITHUB_REPOSITORY" "$tag"
-              printf '\nRetention: preserve baseline and latest three verified monthly backups; review older releases manually as needed.\n'
+              printf '\nRetention: preserve baseline and latest three verified routine monthly backups (manual runs); review older releases manually as needed.\n'
             elif [[ "$MODE" == audit ]]; then
               printf '\n\nBackup: not requested.\n'
             else
