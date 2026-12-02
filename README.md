@@ -13,7 +13,7 @@ Fishing Companion V3 is the production progressive web application (PWA) for Gea
 
 GitHub holds software, governance, maintenance tooling and approved public recovery backups. Cloudflare D1 holds live records/Markdown and R2 holds originals; edits are saved directly by the owner in the application. GitHub Pages V2 and the private V3 test sites are retired. There is no per-edit GitHub publication pathway.
 
-GitHub Actions validates software; production deployment remains a separately approved owner-operated action. The hosted maintenance workflow supports automatic monthly backups and orphan audits and manual complete/audit-only execution. No automated orphan deletion.
+GitHub Actions validates software; production deployment remains a separately approved owner-operated action. The hosted maintenance workflow supports manual complete backups and audit-only execution; routine monthly maintenance is initiated by the owner. No automated orphan deletion.
 
 ## Historical evidence
 
