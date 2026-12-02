@@ -1165,12 +1165,12 @@ function itemFixture(size,{domain='gear',noteOnly=false,sequence=false}={}){
   f.sqlite.prepare('INSERT OR IGNORE INTO d6_media_objects (sha256,storage_key,mime,bytes,created_at) VALUES(?,?,?,?,?)')
    .run(hash,storage,'image/png',n,1);
   f.sqlite.prepare('DELETE FROM d6_media_refs WHERE logical_path=?').run(actual);
-  f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical) VALUES(?,?,?,?,?)')
+  f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical,created_at) VALUES(?,?,?,?,?,1)')
    .run(actual,domain,record.id,hash,1);
   return {bytes,hash};
  }
  const original=replace(size);
- if(sequence)f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical) VALUES(?,?,?,?,?)')
+ if(sequence)f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical,created_at) VALUES(?,?,?,?,?,1)')
   .run(first,domain,record.id,original.hash,1);
  return {f,path:actual,first,record,original,replace,
   item:origin+'/api/v3/media/item/'+encodedPath(actual),
