@@ -1,4 +1,5 @@
 import {KB_LOCATIONS} from '../src/taxonomy.mjs';
+import {ITEM_PICTURE_PROFILE,needsItemPictureThumbnail} from '../src/d6-item-picture-policy.mjs';
 /**
  * FISH-TODO-118 — source-only, NOT ROUTED shared media publication + read.
  *
@@ -29,6 +30,7 @@ const MIME=new Set(['image/jpeg','image/png','image/webp','image/gif']);
 const ORIGIN_PATH='/api/v3/media/';
 const READ_PREFIX=ORIGIN_PATH+'live/';
 const THUMB_PREFIX=ORIGIN_PATH+'thumb/';
+const ITEM_PREFIX=ORIGIN_PATH+'item/';
 const MAX_BODY=192*1024,MAX_NOTES=128*1024;
 const DOMAINS=Object.freeze({
  gear:{table:'d6_gear_records',field:'notes_text',fieldInRecord:'notes',
@@ -66,6 +68,28 @@ function decodeLivePath(pathname,prefix=READ_PREFIX){
   if(safePath(local)!==local||encodedPath(local)!==encoded)return null;
   return local;
  }catch{return null;}
+}
+// Read at most the original's size. Never send a non-beneficial or empty
+// transformed item picture, and never silently fall back to original bytes.
+async function smallerWebp(response,originalBytes){
+ if(!response.body)return null;
+ const reader=response.body.getReader(),chunks=[];
+ let size=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>=originalBytes){await reader.cancel();return null;}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ if(size<12)return null;
+ const data=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength;}
+ if(String.fromCharCode(...data.slice(0,4))!=='RIFF'||
+    String.fromCharCode(...data.slice(8,12))!=='WEBP')return null;
+ return data;
 }
 function storedObjectOK(row,sha,bytesCount,mime){
  if(!row||row.key!==entryKey(sha)||row.size!==bytesCount||
@@ -325,10 +349,13 @@ export function createD6SharedMediaLive({
   }
   // Read only fully published D1 refs and real Markdown image tokens.
   const thumbnail=url.pathname.startsWith(THUMB_PREFIX);
-  const path=decodeLivePath(url.pathname,thumbnail?THUMB_PREFIX:READ_PREFIX);
+  const itemPicture=url.pathname.startsWith(ITEM_PREFIX);
+  const path=decodeLivePath(url.pathname,itemPicture?ITEM_PREFIX:
+   thumbnail?THUMB_PREFIX:READ_PREFIX);
   if(!path)return fail(404,'NOT_FOUND');
   // Transformations stay disabled without separate owner approval.
-  if(thumbnail&&(!thumbnailEnabled()||typeof IMAGES?.input!=='function'))
+  if((thumbnail||itemPicture)&&!thumbnailEnabled()||
+     thumbnail&&typeof IMAGES?.input!=='function')
    return fail(503,'THUMBNAIL_NOT_ENABLED');
   if(request.method!=='GET'&&request.method!=='HEAD')
    return fail(405,'METHOD_NOT_ALLOWED');
@@ -361,9 +388,14 @@ export function createD6SharedMediaLive({
     let record;
     try{record=JSON.parse(row.record_json);}catch{continue;}
     if(!validators[ref.domain](record)||record.id!==ref.record_id)continue;
-    if(d6ReadableMediaRole({domain:ref.domain,record,
+    const role=d6ReadableMediaRole({domain:ref.domain,record,
       logicalPath:path,markdown:row[d.field],
-      allowLegacy:ref.historical===1})){
+      allowLegacy:ref.historical===1});
+    // The new route is only for a current Gear/KB representative picture.
+    // A shared historical path or Knot final frame is valid; Notes-only
+    // images and non-representative sequence frames are not.
+    if(role&&(!itemPicture||(['gear','kb'].includes(ref.domain)&&
+       record.picture?.src===path))){
      linked=true;break;
     }
    }
@@ -380,10 +412,15 @@ export function createD6SharedMediaLive({
    if(!original||!storedObjectOK(original,selected,
       stored.bytes,stored.mime)||!original.body)
     return fail(503,'MEDIA_UNVERIFIED');
-   if(thumbnail){
+   const itemDerivative=itemPicture&&needsItemPictureThumbnail(stored.bytes);
+   if(itemDerivative&&typeof IMAGES?.input!=='function')
+    return fail(503,'THUMBNAIL_NOT_ENABLED');
+   if(thumbnail||itemDerivative){
+    const profile=itemDerivative?ITEM_PICTURE_PROFILE:
+     {width:512,height:270,quality:80,id:'card512x270-v1'};
     // Reuse private browser-cached bytes only after checking current D1/R2
     // identity; replacing an original changes the ETag and invalidates it.
-    const thumbETag='"'+selected+'-card512x270-v1"';
+    const thumbETag='"'+selected+'-'+profile.id+'"';
     if(request.headers.get('If-None-Match')===thumbETag)
      return new Response(null,{status:304,headers:{
       'Cache-Control':'private, no-cache','ETag':thumbETag,
@@ -394,8 +431,8 @@ export function createD6SharedMediaLive({
     // Cloudflare Images .output() is asynchronous; do not infer completion
     // from a synchronous mock of the transformation binding.
     const output=await IMAGES.input(original.body)
-     .transform({width:512,height:270,fit:'scale-down'})
-     .output({format:'image/webp',quality:80,anim:false});
+     .transform({width:profile.width,height:profile.height,fit:'scale-down'})
+     .output({format:'image/webp',quality:profile.quality,anim:false});
     const transformed=await output.response({headers:{
       'Cache-Control':'private, no-cache',
       'X-Content-Type-Options':'nosniff',
@@ -411,7 +448,13 @@ export function createD6SharedMediaLive({
     headers.set('Content-Disposition','inline');
     headers.set('Vary','Cookie');
     headers.set('ETag',thumbETag);
-    return new Response(request.method==='HEAD'?null:transformed.body,{
+    let body=transformed.body;
+    if(itemDerivative){
+     body=await smallerWebp(transformed,stored.bytes);
+     if(!body)return fail(503,'THUMBNAIL_UNAVAILABLE');
+     headers.set('Content-Length',String(body.byteLength));
+    }
+    return new Response(request.method==='HEAD'?null:body,{
      status:200,headers,
     });
    }

@@ -65,7 +65,9 @@ export async function bootstrap({root,release},{v3=null}={}){
  };
  const notesThumbnail=file=>liveMedia&&v3?.thumbnailReadApproved===true?
   liveMedia.resolveThumbnail(file):null;
- const context={root,base,release,manifest,data,maps,asset,thumbnail,image,notesThumbnail,
+ const itemPicture=file=>liveMedia&&v3?.thumbnailReadApproved===true?
+  liveMedia.resolveItemPicture(file):image(file);
+ const context={root,base,release,manifest,data,maps,asset,thumbnail,image,notesThumbnail,itemPicture,
   offlineMarkdown:offlineContent?.markdown??null,
   mediaLiveReader:Boolean(liveMedia||offlineContent),
   mediaPublishedPaths:offlineContent?

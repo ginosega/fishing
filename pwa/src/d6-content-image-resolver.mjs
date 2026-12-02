@@ -86,7 +86,11 @@ export function createD6ContentImageResolver({
   const path=safePath(logicalPath);
   return app.origin+'/api/v3/media/thumb/'+encodedPath(path);
  }
- return Object.freeze({resolve,resolveThumbnail,isReady});
+ function resolveItemPicture(logicalPath){
+  if(thumbnailEnabled()!==true||!resolve(logicalPath))return null;
+  return app.origin+'/api/v3/media/item/'+encodedPath(safePath(logicalPath));
+ }
+ return Object.freeze({resolve,resolveThumbnail,resolveItemPicture,isReady});
 }
 /** UI composition contract: the V2/legacy release path remains unchanged.
  * Once authoritative online media reads are enabled, never silently replace
