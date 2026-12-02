@@ -21,10 +21,10 @@ export function input(value='',opts={}){return el('input',{type:opts.type||'text
 export function select(options,value='',onchange){return el('select',{onchange},options.map(option=>{const [key,label]=Array.isArray(option)?option:[option,option];return el('option',{value:key,selected:key===value},label);}));}
 export function empty(message){return el('p',{class:'empty'},message);}
 export function status(host,message,kind='info'){host.replaceChildren(el('p',{class:'notice '+kind,role:'status'},message));}
-export function picture(src,alt,caption='',open){
- if(!src)return el('div',{class:'picture-empty',role:'img','aria-label':'No picture available'},'No picture available');
- const img=el('img',{src,alt,loading:'lazy',decoding:'async',onerror:()=>{img.hidden=true;fallback.hidden=false;}});
- const fallback=el('span',{class:'picture-empty',hidden:true},'Picture unavailable');
+export function picture(src,alt,caption='',open,fallbackLabel='Picture unavailable'){
+ if(!src&&!open)return el('div',{class:'picture-empty',role:'img','aria-label':'No picture available'},'No picture available');
+ const fallback=el('span',{class:'picture-empty',hidden:Boolean(src)},fallbackLabel);
+ const img=src?el('img',{src,alt,loading:'lazy',decoding:'async',onerror:()=>{img.hidden=true;fallback.hidden=false;}}):null;
  return el('figure',{class:'picture'},open?el('button',{type:'button',class:'picture-button','aria-label':'Enlarge '+alt,onclick:open},img,fallback):[img,fallback],caption?el('figcaption',{},caption):null);
 }
 // Detail pages remain detached until their main picture is decoded.

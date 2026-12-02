@@ -13,6 +13,7 @@ import {narrativePath,picturePath} from './handoff.mjs';
 import {newNarrativePath} from './d6-v3-content-paths.mjs';
 import {openViewer,openSequenceViewer} from './viewer.mjs';
 import {validateBrowserImage} from './image-validation.mjs';
+import {itemPictureDisplaySource,itemPictureSelectionNotice} from './d6-item-picture-policy.mjs';
 import {createNotesMarkdownEditor} from './notes-markdown-editor.mjs';
 import {DIRECT_D1_MEDIA_CAPABILITIES,presentD6OwnerImageCapability}
  from './d6-owner-media-capabilities.mjs';
@@ -368,7 +369,10 @@ export async function createD6ApprovedEditorPreview(ctx,{domain,baseRecord=null,
    const activate=canViewSequence?
     ()=>openSequenceViewer(sequence,record.name||'Picture',captionInput.value):
     ()=>openViewer(src,record.name||'Picture',captionInput.value);
-   pictureInfo.append(picture(src,record.name||'Picture',captionInput.value,activate));
+   const display=hasLocalSequence||previewUrl?src:
+    itemPictureDisplaySource(ctx,record.picture?.src,src);
+   pictureInfo.append(picture(display,record.name||'Picture',captionInput.value,activate,
+    display!==src?'Picture unavailable — open Picture Viewer':'Picture unavailable'));
   }
   if(fileInfo)pictureInfo.append(text('p',`${fileInfo.name} · ${fileInfo.width} × ${fileInfo.height} · ${fileInfo.bytes.toLocaleString()} bytes`,'hint'));
   if(sequenceInfos.length)pictureInfo.append(text('p',`${sequenceInfos.length} pictures selected`,'hint'),text('p',`First frame: ${sequenceInfos[0].name}`,'hint'),text('p',`Representative picture: ${sequenceInfos.at(-1).name}`,'hint'));
@@ -377,12 +381,15 @@ export async function createD6ApprovedEditorPreview(ctx,{domain,baseRecord=null,
   if(mediaAction==='remove-sequence-keep-picture')pictureInfo.append(text('p','The sequence reference will be removed; the representative picture will remain. Source bytes are not deleted.','hint'));
   if(domain==='kb'&&record.type!==KB_KNOTS&&record.pictureSequence)pictureInfo.append(text('p','This entry still has a step-by-step sequence. Replace it with a single picture, keep only its representative picture, or remove the picture before preparing changes.','notice warning'));
   const fileLabel=sequenceMode?'Choose local pictures':'Choose a local picture';
+  const selected=sequenceMode?sequenceInfos.at(-1):fileInfo;
+  const fileField=field(fileLabel,fileInput,!ID_PATTERN.test(record.id)?
+   'Enter the item Name before selecting pictures.':
+   sequenceMode?'Select ordered step-01, step-02, ... files. All upload with Save.':
+   'The original picture uploads with Save.');
+  const thumbnailNotice=itemPictureSelectionNotice(selected);
+  if(thumbnailNotice)fileField.append(el('p',{class:'hint',role:'status'},thumbnailNotice));
   pictureHost.replaceChildren(field('Picture action',pictureSelect),pictureInfo,
-   field(fileLabel,fileInput,!ID_PATTERN.test(record.id)?
-    'Enter the item Name before selecting pictures.':
-    sequenceMode?'Select ordered step-01, step-02, ... files. All upload with Save.':
-    'The original picture uploads with Save.'),
-   field('Caption (optional)',captionInput));
+   fileField,field('Caption (optional)',captionInput));
   if(ctx.v3?.mediaCapabilities?.canUploadNewImages!==true){
    // Image actions remain unavailable until authenticated D4 staging is enabled.
    // Hide the obsolete v2 manual-upload suggestion in the gated UI.

@@ -1,5 +1,6 @@
 import {needsContentModeReload} from './d6-content-mode-reload.mjs';
 import {GEAR_EQUIPMENT,KB_LOCATIONS,KB_GUIDES,KB_TECHNIQUES,KB_KNOTS} from './taxonomy.mjs';
+import {itemPictureDisplaySource} from './d6-item-picture-policy.mjs';
 import {el,text,button,link,field,input,select,empty,status,picture,waitForDetailPicture,section,toolbar,table} from './dom.mjs';
 import {DOMAIN,GEAR_CATEGORIES,gearCategoryLabel,gearCategoryChoices,KB_TYPES,ROD_TYPES,sortGear,sortNames,sortCatches,catchHistory,parseRoute,routeFor,rootRoute,categoryRoute,addRoute,editRoute,encodedPath} from './shared.mjs';
 import {TAXONOMY,validateRecords} from './validation.mjs';
@@ -258,7 +259,9 @@ export function createApp(ctx){
   }
   const activate=frames?()=>openSequenceViewer(frames,record.name,caption):
    ()=>openViewer(src,record.name,caption);
-  page.append(picture(src,pic.caption||record.name,caption,activate));
+  const display=itemPictureDisplaySource(ctx,pic.src,src);
+  page.append(picture(display,pic.caption||record.name,caption,activate,
+   display!==src?'Picture unavailable — open Picture Viewer':'Picture unavailable'));
  }
  async function markdownContent(owner,textValue){
   const parsed=parseMarkdown(textValue,{owner,maps:ctx.maps,assetBase:ctx.base,

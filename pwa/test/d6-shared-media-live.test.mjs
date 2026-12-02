@@ -1139,3 +1139,129 @@ test('M03 browser thumbnail route is default-OFF and limited to verified paths',
  mode='Work Offline';
  assert.equal(resolver.resolveThumbnail(pathOf('gear')),null);
 });
+
+
+// Item display requests use real D1 associations and mock R2 identity;
+// image bytes are synthetic here. Real provider transformations are a
+// separate release/field acceptance obligation.
+function itemFixture(size,{domain='gear',noteOnly=false,sequence=false}={}){
+ const f=fixture();
+ const path=sequence?'KB/Knots/assets/knot-media-test/step-02.png':
+  domain==='gear'?'Gear/Lures/assets/lure-media-test/cover.png':
+  'KB/Species/assets/species-media-test/cover.png';
+ const first='KB/Knots/assets/knot-media-test/step-01.png';
+ const record=sequence?{id:'knot-media-test',type:'knot',name:'Test Knot',
+  content:'KB/Knots/content/Test Knot.md',picture:{src:path},
+  pictureSequence:[first,path]}:
+  {...recordOf(domain),...(noteOnly?{}:{picture:{src:path}})};
+ const actual=noteOnly?pathOf(domain):path;
+ f.seed(domain,1,record,noteOnly?markdownOf(domain):'');
+ function replace(n){
+  const bytes=new Uint8Array(n);bytes.set(image.slice(0,n));
+  const hash=createHash('sha256').update(bytes).digest('hex');
+  const storage='staged/v1/sha256/'+hash;
+  f.objects.set(storage,{key:storage,size:n,bytes,
+   httpMetadata:{contentType:'image/png'},customMetadata:{sha256:hash}});
+  f.sqlite.prepare('INSERT OR IGNORE INTO d6_media_objects (sha256,storage_key,mime,bytes,created_at) VALUES(?,?,?,?,?)')
+   .run(hash,storage,'image/png',n,1);
+  f.sqlite.prepare('DELETE FROM d6_media_refs WHERE logical_path=?').run(actual);
+  f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical) VALUES(?,?,?,?,?)')
+   .run(actual,domain,record.id,hash,1);
+  return {bytes,hash};
+ }
+ const original=replace(size);
+ if(sequence)f.sqlite.prepare('INSERT INTO d6_media_refs (logical_path,domain,record_id,sha256,historical) VALUES(?,?,?,?,?)')
+  .run(first,domain,record.id,original.hash,1);
+ return {f,path:actual,first,record,original,replace,
+  item:origin+'/api/v3/media/item/'+encodedPath(actual),
+  full:origin+'/api/v3/media/live/'+encodedPath(actual)};
+}
+const itemWebp=Uint8Array.from(Buffer.from('RIFF0000WEBPtest'));
+function itemImages(onTransform,{body=itemWebp,mime='image/webp',status=200}={}){
+ return {input(){return {transform(options){return {async output(output){
+  onTransform(options,output);
+  return {response({headers}){return new Response(body,{status,
+   headers:{...headers,'Content-Type':mime}});}};
+ }};}};}};
+}
+test('item display boundary: exact 500 KiB original, 500 KiB + 1 thumbnail; separate identity and full original',async()=>{
+ const a=itemFixture(512000);
+ let transforms=0;
+ const svc=a.f.live({enabled:()=>true,thumbnailEnabled:()=>true,
+  IMAGES:itemImages((transform,output)=>{
+   transforms++;
+   assert.deepEqual(transform,{width:600,height:460,fit:'scale-down'});
+   assert.deepEqual(output,{format:'image/webp',quality:85,anim:false});
+  })});
+ let response=await svc.handle(new Request(a.item));
+ assert.equal(response.status,200);
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),a.original.bytes);
+ assert.equal(transforms,0);
+ const large=a.replace(512001);
+ response=await svc.handle(new Request(a.item));
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('ETag'),'"'+large.hash+'-item600x460-q85-v1"');
+ assert.equal(response.headers.get('Content-Type'),'image/webp');
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),itemWebp);
+ assert.equal(transforms,1);
+ const etag=response.headers.get('ETag');
+ response=await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}));
+ assert.equal(response.status,304);assert.equal(transforms,1);
+ response=await svc.handle(new Request(a.full));
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),large.bytes);
+ assert.equal(transforms,1);
+ const small=a.replace(100);
+ response=await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}));
+ assert.equal(response.status,200);
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),small.bytes);
+ assert.equal(transforms,1);
+ a.f.sqlite.prepare('DELETE FROM d6_media_refs WHERE logical_path=?').run(a.path);
+ assert.equal((await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}))).status,404);
+});
+test('item route is gated, cover-only, same-origin and fixed-profile',async()=>{
+ const a=itemFixture(512001);
+ let transforms=0;
+ const options={enabled:()=>true,thumbnailEnabled:()=>true,IMAGES:itemImages(()=>transforms++)};
+ assert.equal((await a.f.live({enabled:()=>true}).handle(new Request(a.item))).status,503);
+ const svc=a.f.live(options);
+ for(const [url,init,status] of [
+  [a.item+'?width=200',{},404],[a.item,{method:'POST'},405],
+  [a.item,{headers:{'Sec-Fetch-Site':'cross-site'}},403],
+  [a.item.replace('cover.png','unknown.png'),{},404],
+ ])assert.equal((await svc.handle(new Request(url,init))).status,status);
+ const note=itemFixture(512001,{noteOnly:true});
+ assert.equal((await note.f.live(options).handle(new Request(note.item))).status,404);
+ const knot=itemFixture(512001,{domain:'kb',sequence:true});
+ const ks=knot.f.live(options);
+ assert.equal((await ks.handle(new Request(origin+'/api/v3/media/item/'+encodedPath(knot.first)))).status,404);
+ assert.equal((await ks.handle(new Request(knot.item))).status,200);
+ assert.equal(transforms,1);
+});
+test('item transform failure and non-beneficial output never deliver full original',async()=>{
+ for(const options of [
+  {mime:'image/png'}, {body:new Uint8Array()}, {body:new Uint8Array(512001)},
+  {body:new Uint8Array(24)}, {status:500},
+ ]){
+  const a=itemFixture(512001);
+  const svc=a.f.live({enabled:()=>true,thumbnailEnabled:()=>true,IMAGES:itemImages(()=>{},options)});
+  const reply=await svc.handle(new Request(a.item));
+  assert.equal(reply.status,503);
+  assert.equal((await reply.json()).error,'THUMBNAIL_UNAVAILABLE');
+  assert.equal((await svc.handle(new Request(a.full))).status,200);
+ }
+});
+test('item resolver is separately routed and remains bounded by approved live paths',()=>{
+ const a=itemFixture(512001);
+ let enabled=false,mode='Automatic';
+ const resolver=createD6ContentImageResolver({root:origin+'/fishing/',
+  enabled:()=>true,readingMode:()=>mode,publishedPaths:new Set([a.path]),
+  thumbnailEnabled:()=>enabled});
+ assert.equal(resolver.resolveItemPicture(a.path),null);
+ enabled=true;
+ assert.equal(resolver.resolveItemPicture(a.path),a.item);
+ assert.equal(resolver.resolve(a.path),a.full);
+ assert.equal(resolver.resolveThumbnail(a.path),a.item.replace('/item/','/thumb/'));
+ assert.equal(resolver.resolveItemPicture('Gear/Unknown/unknown.png'),null);
+ mode='Work Offline';
+ assert.equal(resolver.resolveItemPicture(a.path),null);
+});
