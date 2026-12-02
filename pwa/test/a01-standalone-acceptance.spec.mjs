@@ -19,6 +19,12 @@ const catalogs={
  catches:D6_NORMALIZED_IDS.catches.map(id=>({id,date:'2026-01-01'})),
 };
 let server,base,release,manifest,authorized,requests;
+const coverRecord=catalogs.gear[0];
+const coverPath='Gear/Equipment/assets/'+coverRecord.id+'/cover.png';
+const originalPath='/api/v3/media/live/'+coverPath;
+const displayPath='/api/v3/media/item/'+coverPath;
+const imageBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+i1ZkAAAAASUVORK5CYII=','base64');
+let itemPreview=false,itemFailure=false;
 function json(res,status,value){
  res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
  res.end(JSON.stringify(value));
@@ -34,8 +40,17 @@ async function serve(req,res){
  if(url.pathname.startsWith('/api/v3/content/')&&Object.hasOwn(catalogs,domain)){
   const items=catalogs[domain];return json(res,200,{ok:true,count:items.length,items});
  }
+ if(itemPreview&&domain==='gear/'+coverRecord.id)
+  return json(res,200,{ok:true,record:coverRecord,revision:1,notes:''});
  if(url.pathname==='/api/v3/media/manifest')
-  return json(res,200,{ok:true,version:1,paths:[]});
+  return json(res,200,{ok:true,version:1,paths:itemPreview?[coverPath]:[]});
+ if(itemPreview&&[displayPath,originalPath].includes(url.pathname)){
+  if(itemFailure&&url.pathname===displayPath)
+   return json(res,503,{ok:false,error:'THUMBNAIL_UNAVAILABLE'});
+  res.writeHead(200,{'Content-Type':'image/png','Content-Length':imageBytes.length,
+   'Cache-Control':'no-store'});
+  return res.end(req.method==='HEAD'?undefined:imageBytes);
+ }
  if(!url.pathname.startsWith(prefix))return json(res,403,{ok:false});
  const file=path.resolve(root,decodeURIComponent(url.pathname.slice(prefix.length))||'index.html');
  if(!file.startsWith(root+path.sep))return json(res,403,{ok:false});
@@ -64,7 +79,10 @@ test.beforeAll(async()=>{
  base='http://127.0.0.1:'+server.address().port+prefix;
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
-test.beforeEach(()=>{authorized=false;requests=[];});
+test.beforeEach(()=>{
+ authorized=false;requests=[];itemPreview=false;itemFailure=false;
+ delete coverRecord.picture;
+});
 function assertNoLegacyOrWrites(){
  expect(requests.filter(r=>!['GET','HEAD'].includes(r.method))).toEqual([]);
  expect(requests.filter(r=>/\/releases\/[^/]+\/(?:content|card-thumbnails)\/|\/api\/v3\/authoring-source/.test(r.path))).toEqual([]);
@@ -100,3 +118,24 @@ test('A01 fresh authorized standalone browser loads current catalogs without leg
  assertNoLegacyOrWrites();
  expect(errors).toEqual([]);
 });
+
+for(const failure of [false,true]){
+ test('item picture request separation'+(failure?' on failed thumbnail':' on successful thumbnail'),async({page})=>{
+  itemPreview=true;itemFailure=failure;
+  coverRecord.picture={src:coverPath,caption:'Synthetic item cover'};
+  await page.goto(base+'#/gear/equipment/'+coverRecord.id,{waitUntil:'domcontentloaded'});
+  const detail=page.locator('#app .picture-button');
+  await expect(detail).toBeVisible({timeout:60000});
+  await expect(detail.locator('img')).toHaveAttribute('src',new URL(displayPath,base).href);
+  expect(requests.some(r=>r.method==='GET'&&r.path===displayPath)).toBe(true);
+  expect(requests.some(r=>r.path===originalPath)).toBe(false);
+  if(failure)await expect(detail.getByText('Picture unavailable — open Picture Viewer')).toBeVisible();
+  else await expect(detail.locator('img')).toBeVisible();
+  await detail.click();
+  const viewer=page.getByRole('dialog',{name:'Image viewer'});
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator('.image-stage img')).toHaveAttribute('src',new URL(originalPath,base).href);
+  await expect.poll(()=>requests.some(r=>r.method==='GET'&&r.path===originalPath)).toBe(true);
+  assertNoLegacyOrWrites();
+ });
+}
