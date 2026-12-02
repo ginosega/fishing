@@ -130,12 +130,14 @@ test('maintenance archive tooling preserves exact recovery format and refuses ov
   assert.notEqual(run(join(temp,'extra.zip')).status,0);
  }finally{await rm(temp,{recursive:true,force:true});}
 });
-test('maintenance workflow is default-off, main-only and has no production mutation or keepalive commands',async()=>{
+test('maintenance workflow is default-off, manual-only, main-only and has no production mutation or keepalive commands',async()=>{
  const workflow=await readFile(new URL('../../.github/workflows/fishing-maintenance.yml',import.meta.url),'utf8');
- assert.match(workflow,/cron: '17 4 1 \* \*'/);
- assert.match(workflow,/timezone: 'America\/Los_Angeles'/);
+ assert.match(workflow,/on:\s*\n\s+workflow_dispatch:/);
+ assert.doesNotMatch(workflow,/^\s*(schedule|cron):|FISH_MAINTENANCE_MONTHLY/m);
+ assert.match(workflow,/github\.event_name == 'workflow_dispatch'/);
+ assert.match(workflow,/options: \[complete, audit\]/);
+ await assert.rejects(readFile(new URL('../../.github/workflows/fishing-maintenance-scheduler-probe.yml',import.meta.url)),{code:'ENOENT'});
  assert.match(workflow,/vars\.FISH_MAINTENANCE_ENABLED == 'true'/);
- assert.match(workflow,/vars\.FISH_MAINTENANCE_MONTHLY == 'true'/);
  assert.match(workflow,/github\.ref == 'refs\/heads\/main'/);
  assert.match(workflow,/d1 export fishing-v3-wp3-operations-test --remote/);
  assert.doesNotMatch(workflow,/d1 execute|wrangler deploy|release delete|git commit|git push|--clobber|pull_request_target/);
