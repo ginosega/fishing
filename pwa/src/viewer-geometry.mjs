@@ -17,7 +17,7 @@ export function boundView(g,view){
  const scale=clamp(view.scale,g.fit,g.maximum);
  const maxX=Math.max(0,(g.width*scale-g.viewportWidth)/2);
  const maxY=Math.max(0,(g.height*scale-g.viewportHeight)/2);
- return {scale,x:clamp(view.x,-maxX,maxX),y:clamp(view.y,-maxY,maxY)};
+ return {scale,x:maxX===0?0:clamp(view.x,-maxX,maxX),y:maxY===0?0:clamp(view.y,-maxY,maxY)};
 }
 // Points are CSS coordinates relative to the viewport center. Preserve the
 // original image coordinate under the previous anchor at the new anchor;
