@@ -1,5 +1,5 @@
 import {KB_LOCATIONS} from '../src/taxonomy.mjs';
-import {ITEM_PICTURE_PROFILE,needsItemPictureThumbnail} from '../src/d6-item-picture-policy.mjs';
+import {ITEM_PICTURE_PROFILE,NOTES_PICTURE_PROFILE,needsItemPictureThumbnail} from '../src/d6-item-picture-policy.mjs';
 /**
  * FISH-TODO-118 — source-only, NOT ROUTED shared media publication + read.
  *
@@ -31,6 +31,7 @@ const ORIGIN_PATH='/api/v3/media/';
 const READ_PREFIX=ORIGIN_PATH+'live/';
 const THUMB_PREFIX=ORIGIN_PATH+'thumb/';
 const ITEM_PREFIX=ORIGIN_PATH+'item/';
+const NOTES_THUMB_PREFIX=ORIGIN_PATH+'notes-thumb/';
 const MAX_BODY=192*1024,MAX_NOTES=128*1024;
 const DOMAINS=Object.freeze({
  gear:{table:'d6_gear_records',field:'notes_text',fieldInRecord:'notes',
@@ -349,13 +350,14 @@ export function createD6SharedMediaLive({
   }
   // Read only fully published D1 refs and real Markdown image tokens.
   const thumbnail=url.pathname.startsWith(THUMB_PREFIX);
+  const notesThumbnail=url.pathname.startsWith(NOTES_THUMB_PREFIX);
   const itemPicture=url.pathname.startsWith(ITEM_PREFIX);
   const path=decodeLivePath(url.pathname,itemPicture?ITEM_PREFIX:
-   thumbnail?THUMB_PREFIX:READ_PREFIX);
+   notesThumbnail?NOTES_THUMB_PREFIX:thumbnail?THUMB_PREFIX:READ_PREFIX);
   if(!path)return fail(404,'NOT_FOUND');
   // Transformations stay disabled without separate owner approval.
-  if((thumbnail||itemPicture)&&!thumbnailEnabled()||
-     thumbnail&&typeof IMAGES?.input!=='function')
+  if(((thumbnail||notesThumbnail||itemPicture)&&!thumbnailEnabled())||
+     ((thumbnail||notesThumbnail)&&typeof IMAGES?.input!=='function'))
    return fail(503,'THUMBNAIL_NOT_ENABLED');
   if(request.method!=='GET'&&request.method!=='HEAD')
    return fail(405,'METHOD_NOT_ALLOWED');
@@ -415,8 +417,12 @@ export function createD6SharedMediaLive({
    const itemDerivative=itemPicture&&needsItemPictureThumbnail(stored.bytes);
    if(itemDerivative&&typeof IMAGES?.input!=='function')
     return fail(503,'THUMBNAIL_NOT_ENABLED');
-   if(thumbnail||itemDerivative){
+   if(thumbnail||notesThumbnail||itemDerivative){
+    // Notes previews can reference any already-verified published image,
+    // just as the original shared card/Notes endpoint allowed. No new
+    // content is authorized, and the UI still requires explicit opt-in.
     const profile=itemDerivative?ITEM_PICTURE_PROFILE:
+     notesThumbnail?NOTES_PICTURE_PROFILE:
      {width:512,height:270,quality:80,id:'card512x270-v1'};
     // Reuse private browser-cached bytes only after checking current D1/R2
     // identity; replacing an original changes the ETag and invalidates it.

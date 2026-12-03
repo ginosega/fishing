@@ -1,7 +1,10 @@
-// Shared item-page display policy. Card and Notes profiles are independent.
+// Shared item-page display policy; fixed derivative profiles retain independent cache identities.
 export const ITEM_PICTURE_THRESHOLD_BYTES=500*1024;
 export const ITEM_PICTURE_PROFILE=Object.freeze({
- width:600,height:460,quality:85,id:'item600x460-q85-v1',
+ width:1200,height:920,quality:85,id:'item1200x920-q85-v2',
+});
+export const NOTES_PICTURE_PROFILE=Object.freeze({
+ width:1024,height:540,quality:85,id:'notes1024x540-q85-v1',
 });
 export const needsItemPictureThumbnail=bytes=>
  Number.isSafeInteger(bytes)&&bytes>ITEM_PICTURE_THRESHOLD_BYTES;

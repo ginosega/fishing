@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {D6_NORMALIZED_IDS} from '../src/d6-normalized-id-ledger.mjs';
+import sharp from 'sharp';
 
 // A01 uses the actual standalone software bundle, a fresh Chromium
 // context and synthetic catalog responses; never a live Worker or D1/R2.
@@ -24,7 +25,11 @@ const coverPath='Gear/Equipment/assets/'+coverRecord.id+'/cover.png';
 const originalPath='/api/v3/media/live/'+coverPath;
 const displayPath='/api/v3/media/item/'+coverPath;
 const imageBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+i1ZkAAAAASUVORK5CYII=','base64');
-let itemPreview=false,itemFailure=false;
+const notePath='Gear/Equipment/assets/'+coverRecord.id+'/notes/shore.png';
+const noteDisplayPath='/api/v3/media/notes-thumb/'+notePath;
+const noteOriginalPath='/api/v3/media/live/'+notePath;
+const notesMarkdown='![Synthetic Notes picture](../assets/'+coverRecord.id+'/notes/shore.png "viewer-thumb: Shore")';
+let itemPreview=false,itemFailure=false,notesPreview=false,itemImage,notesImage;
 function json(res,status,value){
  res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
  res.end(JSON.stringify(value));
@@ -41,15 +46,22 @@ async function serve(req,res){
   const items=catalogs[domain];return json(res,200,{ok:true,count:items.length,items});
  }
  if(itemPreview&&domain==='gear/'+coverRecord.id)
-  return json(res,200,{ok:true,record:coverRecord,revision:1,notes:''});
+  return json(res,200,{ok:true,record:coverRecord,revision:1,notes:notesPreview?notesMarkdown:''});
  if(url.pathname==='/api/v3/media/manifest')
-  return json(res,200,{ok:true,version:1,paths:itemPreview?[coverPath]:[]});
+  return json(res,200,{ok:true,version:1,paths:[...(itemPreview?[coverPath]:[]),...(notesPreview?[notePath]:[])]});
+ if(notesPreview&&[noteDisplayPath,noteOriginalPath].includes(url.pathname)){
+  const bytes=url.pathname===noteDisplayPath?notesImage:imageBytes;
+  res.writeHead(200,{'Content-Type':url.pathname===noteDisplayPath?'image/webp':'image/png',
+   'Content-Length':bytes.length,'Cache-Control':'no-store'});
+  return res.end(req.method==='HEAD'?undefined:bytes);
+ }
  if(itemPreview&&[displayPath,originalPath].includes(url.pathname)){
   if(itemFailure&&url.pathname===displayPath)
    return json(res,503,{ok:false,error:'THUMBNAIL_UNAVAILABLE'});
-  res.writeHead(200,{'Content-Type':'image/png','Content-Length':imageBytes.length,
-   'Cache-Control':'no-store'});
-  return res.end(req.method==='HEAD'?undefined:imageBytes);
+  const bytes=url.pathname===displayPath?itemImage:imageBytes;
+  res.writeHead(200,{'Content-Type':url.pathname===displayPath?'image/webp':'image/png',
+   'Content-Length':bytes.length,'Cache-Control':'no-store'});
+  return res.end(req.method==='HEAD'?undefined:bytes);
  }
  if(!url.pathname.startsWith(prefix))return json(res,403,{ok:false});
  const file=path.resolve(root,decodeURIComponent(url.pathname.slice(prefix.length))||'index.html');
@@ -63,6 +75,8 @@ async function serve(req,res){
 }
 test.skip(!setting,'A01 requires a verified standalone V3 build');
 test.beforeAll(async()=>{
+ const make=(width,height)=>sharp({create:{width,height,channels:3,background:'#446d8f'}}).webp({quality:85}).toBuffer();
+ itemImage=await make(1200,920);notesImage=await make(1024,540);
  release=JSON.parse(await readFile(path.join(root,'release.json'),'utf8'));
  manifest=JSON.parse(await readFile(path.join(root,release.manifest),'utf8'));
  expect(release.sourceRevision).toMatch(/^[a-f0-9]{40}$/);
@@ -80,8 +94,8 @@ test.beforeAll(async()=>{
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
 test.beforeEach(()=>{
- authorized=false;requests=[];itemPreview=false;itemFailure=false;
- delete coverRecord.picture;
+ authorized=false;requests=[];itemPreview=false;itemFailure=false;notesPreview=false;
+ delete coverRecord.picture;delete coverRecord.notes;
 });
 function assertNoLegacyOrWrites(){
  expect(requests.filter(r=>!['GET','HEAD'].includes(r.method))).toEqual([]);
@@ -130,7 +144,14 @@ for(const failure of [false,true]){
   expect(requests.some(r=>r.method==='GET'&&r.path===displayPath)).toBe(true);
   expect(requests.some(r=>r.path===originalPath)).toBe(false);
   if(failure)await expect(detail.getByText('Picture unavailable — open Picture Viewer')).toBeVisible();
-  else await expect(detail.locator('img')).toBeVisible();
+  else {
+   const img=detail.locator('img');
+   await expect(img).toBeVisible();
+   const size=await img.evaluate(node=>({naturalWidth:node.naturalWidth,naturalHeight:node.naturalHeight,width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}));
+   expect(size.naturalWidth).toBe(1200);expect(size.naturalHeight).toBe(920);
+   expect(size.width).toBeLessThanOrEqual(600);expect(size.height).toBeLessThanOrEqual(460);
+   expect(size.width/size.height).toBeCloseTo(1200/920,1);
+  }
   await detail.click();
   const viewer=page.getByRole('dialog',{name:'Image viewer'});
   await expect(viewer).toBeVisible();
@@ -139,3 +160,24 @@ for(const failure of [false,true]){
   assertNoLegacyOrWrites();
  });
 }
+
+test('higher-resolution Notes thumbnail retains display limits and opens full original',async({page})=>{
+ itemPreview=true;notesPreview=true;
+ coverRecord.notes='Gear/Equipment/content/'+coverRecord.id+'.md';
+ await page.goto(base+'#/gear/equipment/'+coverRecord.id,{waitUntil:'domcontentloaded'});
+ const note=page.locator('#app .markdown-image-button');
+ const img=note.locator('img.notes-inline-thumbnail');
+ await expect(img).toBeVisible({timeout:60000});
+ await expect(img).toHaveAttribute('src',new URL(noteDisplayPath,base).href);
+ await expect.poll(()=>img.evaluate(node=>node.naturalWidth)).toBe(1024);
+ const size=await img.evaluate(node=>({naturalHeight:node.naturalHeight,width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}));
+ expect(size.naturalHeight).toBe(540);
+ expect(size.width).toBeLessThanOrEqual(512);expect(size.height).toBeLessThanOrEqual(270);
+ expect(size.width/size.height).toBeCloseTo(1024/540,1);
+ expect(requests.some(r=>r.method==='GET'&&r.path===noteDisplayPath)).toBe(true);
+ await note.click();
+ const viewer=page.getByRole('dialog',{name:'Image viewer'});
+ await expect(viewer).toBeVisible();
+ await expect(viewer.locator('.image-stage img')).toHaveAttribute('src',new URL(noteOriginalPath,base).href);
+ assertNoLegacyOrWrites();
+});

@@ -60,7 +60,8 @@ export function bindMarkdownPictureViewer(article,{references,resolveAsset,resol
      const urlThumb=new URL(selected);
      if(urlThumb.origin===url.origin&&!urlThumb.username&&!urlThumb.password&&
         !urlThumb.search&&!urlThumb.hash&&
-        urlThumb.pathname.startsWith('/api/v3/media/thumb/'))
+        (urlThumb.pathname.startsWith('/api/v3/media/notes-thumb/')||
+         urlThumb.pathname.startsWith('/api/v3/media/thumb/')))
       displaySource=urlThumb.href;
     }catch{ /* Reuse the verified original, not a foreign URL. */ }
    }
