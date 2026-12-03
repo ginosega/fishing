@@ -233,3 +233,56 @@ test('viewer zoom anchors cursor and pinch, preserves center on rotation, and ha
  await expect(dialog).toHaveCount(0);
  assertNoLegacyOrWrites();
 });
+
+test('viewer high-zoom mouse drag stays in viewer in dialog and fullscreen',async({page})=>{
+ itemPreview=true;
+ coverRecord.picture={src:coverPath,caption:'Mouse pan test image'};
+ viewerOriginal=await sharp({create:{width:2400,height:1800,channels:3,background:'#4a7088'}}).png().toBuffer();
+ await page.setViewportSize({width:1100,height:800});
+ await page.goto(base+'#/gear/equipment/'+coverRecord.id,{waitUntil:'domcontentloaded'});
+ const detail=page.locator('#app .picture-button');await expect(detail).toBeVisible({timeout:60000});await detail.click();
+ const dialog=page.getByRole('dialog',{name:'Image viewer'}),stage=dialog.locator('.image-stage'),img=stage.locator('img');
+ await expect.poll(()=>img.evaluate(n=>n.naturalWidth)).toBe(2400);
+ await expect(img).toHaveAttribute('draggable','false');
+ expect(await img.evaluate(n=>n.draggable)).toBe(false);
+ expect(await img.evaluate(n=>getComputedStyle(n).webkitUserDrag)).toBe('none');
+ expect(await stage.evaluate(n=>getComputedStyle(n).userSelect)).toBe('none');
+ // Explicitly verify the cancelable native drag event is stopped, even when
+ // directly targeted at the image rather than the pointer-events-none surface.
+ expect(await img.evaluate(n=>!n.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true})))).toBe(true);
+ await stage.evaluate(n=>{
+  n.dataset.nativeDragStarts='0';
+  n.addEventListener('dragstart',()=>{n.dataset.nativeDragStarts=String(Number(n.dataset.nativeDragStarts)+1);});
+  n.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')n.dataset.mouseDefaultPrevented=String(e.defaultPrevented);});
+ });
+ await dialog.getByRole('button',{name:'Zoom in',exact:true}).evaluate(n=>{for(let i=0;i<30;i++)n.click();});
+ const position=()=>stage.evaluate(n=>{
+  const s=n.getBoundingClientRect(),i=n.querySelector('img').getBoundingClientRect();
+  return {cx:s.x+s.width/2,cy:s.y+s.height/2,x:i.x,y:i.y,w:i.width};
+ });
+ await expect.poll(async()=>(await position()).w).toBeGreaterThan(9000);
+ async function drag(dx,dy){
+  const p=await position();
+  await page.mouse.move(p.cx,p.cy);await page.mouse.down();
+  try{
+   await expect(stage).toHaveAttribute('data-mouse-default-prevented','true');
+   await page.mouse.move(p.cx+dx,p.cy+dy,{steps:12});
+   await expect.poll(async()=>Math.abs((await position()).x-p.x-dx)).toBeLessThan(1);
+   await expect.poll(async()=>Math.abs((await position()).y-p.y-dy)).toBeLessThan(1);
+  }finally{await page.mouse.up();}
+  await expect(stage).toHaveAttribute('data-native-drag-starts','0');
+ }
+ await drag(120,75);await drag(-60,-40);
+ await dialog.locator('.viewer-fullscreen-enter').click();
+ await expect.poll(()=>page.evaluate(()=>Boolean(document.fullscreenElement))).toBe(true);
+ await expect.poll(async()=>(await position()).w).toBeGreaterThan(9000);
+ await drag(120,75);await drag(-60,-40);
+ const p=await position();await page.mouse.move(p.cx,p.cy);await page.mouse.wheel(0,120);
+ await expect.poll(async()=>(await position()).w).toBeLessThan(p.w*.9);
+ await dialog.locator('.viewer-fullscreen-exit').click();
+ await expect.poll(()=>page.evaluate(()=>Boolean(document.fullscreenElement))).toBe(false);
+ await drag(80,40);
+ await dialog.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ assertNoLegacyOrWrites();
+});
