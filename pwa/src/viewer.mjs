@@ -3,7 +3,7 @@ import {setNotesToolbarIcon} from './notes-toolbar-icons.mjs';
 import {viewerGeometry,fitView,boundView,anchoredZoom,resizedView} from './viewer-geometry.mjs';
 
 function imageStage(src,alt){
- const stage=el('div',{class:'image-stage'}),img=el('img',{alt,draggable:false,decoding:'async'});
+ const stage=el('div',{class:'image-stage'}),img=el('img',{alt,draggable:'false',decoding:'async'});
  let geometry=null,view={scale:1,x:0,y:0},frame=null,disposed=false,onChange=()=>{};
  const pointers=new Map();let pointerCenter={x:0,y:0};
  const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
@@ -44,15 +44,26 @@ function imageStage(src,alt){
   frame=null;img.removeAttribute('src');
  }
  stage.append(img);
+ // Never let native HTML dragging or text selection compete with viewer pan.
+ // The DOM helper drops Boolean false attributes; draggable must be explicit.
+ stage.addEventListener('dragstart',event=>event.preventDefault(),{capture:true});
  stage.addEventListener('pointerdown',event=>{
   if(!geometry||pointers.size>=2||pointers.has(event.pointerId)||
      (event.pointerType==='mouse'&&event.button!==0))return;
+  if(event.pointerType==='mouse')event.preventDefault();
   if(!pointers.size)pointerCenter=center();
   try{stage.setPointerCapture(event.pointerId);}catch{/* synthetic or interrupted pointer */}
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
  });
  stage.addEventListener('pointermove',event=>{
   if(!geometry||!pointers.has(event.pointerId))return;
+  // Recover if the mouse button was released outside the window or a browser
+  // interaction interrupted the gesture without a corresponding pointerup.
+  if(event.pointerType==='mouse'&&!(event.buttons&1)){
+   release(event);
+   if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);
+   return;
+  }
   const old=pointers.get(event.pointerId),next={x:event.clientX,y:event.clientY};
   if(pointers.size===2){
    const other=[...pointers].find(([id])=>id!==event.pointerId)[1];
