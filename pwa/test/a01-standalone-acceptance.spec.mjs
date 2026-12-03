@@ -29,7 +29,7 @@ const notePath='Gear/Equipment/assets/'+coverRecord.id+'/notes/shore.png';
 const noteDisplayPath='/api/v3/media/notes-thumb/'+notePath;
 const noteOriginalPath='/api/v3/media/live/'+notePath;
 const notesMarkdown='![Synthetic Notes picture](../assets/'+coverRecord.id+'/notes/shore.png "viewer-thumb: Shore")';
-let itemPreview=false,itemFailure=false,notesPreview=false,itemImage,notesImage;
+let itemPreview=false,itemFailure=false,notesPreview=false,itemImage,notesImage,viewerOriginal=imageBytes;
 function json(res,status,value){
  res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
  res.end(JSON.stringify(value));
@@ -58,7 +58,7 @@ async function serve(req,res){
  if(itemPreview&&[displayPath,originalPath].includes(url.pathname)){
   if(itemFailure&&url.pathname===displayPath)
    return json(res,503,{ok:false,error:'THUMBNAIL_UNAVAILABLE'});
-  const bytes=url.pathname===displayPath?itemImage:imageBytes;
+  const bytes=url.pathname===displayPath?itemImage:viewerOriginal;
   res.writeHead(200,{'Content-Type':url.pathname===displayPath?'image/webp':'image/png',
    'Content-Length':bytes.length,'Cache-Control':'no-store'});
   return res.end(req.method==='HEAD'?undefined:bytes);
@@ -94,7 +94,7 @@ test.beforeAll(async()=>{
 });
 test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
 test.beforeEach(()=>{
- authorized=false;requests=[];itemPreview=false;itemFailure=false;notesPreview=false;
+ authorized=false;requests=[];itemPreview=false;itemFailure=false;notesPreview=false;viewerOriginal=imageBytes;
  delete coverRecord.picture;delete coverRecord.notes;
 });
 function assertNoLegacyOrWrites(){
@@ -179,5 +179,57 @@ test('higher-resolution Notes thumbnail retains display limits and opens full or
  const viewer=page.getByRole('dialog',{name:'Image viewer'});
  await expect(viewer).toBeVisible();
  await expect(viewer.locator('.image-stage img')).toHaveAttribute('src',new URL(noteOriginalPath,base).href);
+ assertNoLegacyOrWrites();
+});
+
+test('viewer zoom anchors cursor and pinch, preserves center on rotation, and has orientation-independent maximum',async({page})=>{
+ itemPreview=true;
+ coverRecord.picture={src:coverPath,caption:'Navigation test image'};
+ viewerOriginal=await sharp({create:{width:2400,height:1800,channels:3,background:'#4a7088'}}).png().toBuffer();
+ await page.setViewportSize({width:400,height:800});
+ await page.goto(base+'#/gear/equipment/'+coverRecord.id,{waitUntil:'domcontentloaded'});
+ const detail=page.locator('#app .picture-button');await expect(detail).toBeVisible({timeout:60000});await detail.click();
+ const dialog=page.getByRole('dialog',{name:'Image viewer'}),stage=dialog.locator('.image-stage'),img=stage.locator('img');
+ await expect.poll(()=>img.evaluate(n=>n.naturalWidth)).toBe(2400);
+ const geometry=()=>stage.evaluate(n=>{
+  const s=n.getBoundingClientRect(),i=n.querySelector('img').getBoundingClientRect();
+  return {cx:s.x+s.width/2,cy:s.y+s.height/2,ix:i.x,iy:i.y,iw:i.width,ih:i.height,sw:s.width,sh:s.height};
+ });
+ const point=(g,x,y)=>({x:(x-g.ix)/g.iw,y:(y-g.iy)/g.ih});
+ const nearPoint=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+ const clickZoom=async n=>dialog.getByRole('button',{name:'Zoom in',exact:true}).evaluate((el,n)=>{for(let i=0;i<n;i++)el.click();},n);
+ await clickZoom(5);
+ await expect.poll(async()=>(await geometry()).iw).toBeGreaterThan(850);
+ let g=await geometry(),x=g.cx+40,y=g.cy+35,old=point(g,x,y);
+ await page.mouse.move(x,y);await page.mouse.wheel(0,-120);
+ await expect.poll(async()=>(await geometry()).iw).toBeGreaterThan(g.iw*1.1);
+ expect(nearPoint(old,point(await geometry(),x,y))).toBeLessThan(.002);
+ // Synthetic two-pointer sequence exercises the actual viewer event path.
+ g=await geometry();old=point(g,g.cx,g.cy);
+ await stage.evaluate((el,{cx,cy})=>{
+  const send=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true}));
+  send('pointerdown',51,cx-40,cy);send('pointerdown',52,cx+40,cy);
+  send('pointermove',51,cx-65+20,cy+15);send('pointermove',52,cx+65+20,cy+15);
+  send('pointerup',51,cx-45,cy+15);send('pointerup',52,cx+85,cy+15);
+ },g);
+ await expect.poll(async()=>(await geometry()).iw).toBeGreaterThan(g.iw*1.4);
+ expect(nearPoint(old,point(await geometry(),g.cx+20,g.cy+15))).toBeLessThan(.002);
+ g=await geometry();old=point(g,g.cx,g.cy);
+ await page.setViewportSize({width:800,height:400});
+ await expect.poll(async()=>(await geometry()).sw).toBeGreaterThan(g.sw+100);
+ await expect.poll(async()=>{const a=await geometry();return nearPoint(old,point(a,a.cx,a.cy));}).toBeLessThan(.002);
+ expect((await geometry()).iw).toBeCloseTo(g.iw,0);
+ await clickZoom(30);
+ await expect.poll(async()=>(await geometry()).iw).toBeGreaterThan(9000);
+ const landscapeMax=(await geometry()).iw;
+ await page.setViewportSize({width:400,height:800});
+ await expect.poll(async()=>(await geometry()).sw).toBeLessThan(400);
+ await clickZoom(30);
+ await expect.poll(async()=>Math.abs((await geometry()).iw-landscapeMax)).toBeLessThan(1);
+ expect(landscapeMax).toBeCloseTo(2400*10*680/1800,0);
+ await page.keyboard.press('0');
+ await expect.poll(async()=>(await geometry()).iw).toBeLessThan(400);
+ await dialog.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
  assertNoLegacyOrWrites();
 });
