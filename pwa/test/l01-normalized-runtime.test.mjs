@@ -17,6 +17,9 @@ test('L01 normalized runtime schema, preview, links, media and snapshot version 
    "export * from './src/editor-preview.mjs';\n"+
    "export * from './src/d6-original-id-ledger.mjs';\n"+
    "export * from './src/d6-normalized-id-ledger.mjs';\n"+
+   "export * from './src/d6-catalog-invariants.mjs';\n"+
+   "export * from './server/d6-direct-kb-service.mjs';\n"+
+   "export * from './src/d6-direct-kb-client.mjs';\n"+
    "export * from './src/d6-content-media-contract.mjs';\n"+
    "export * from './server/d6-current-content-snapshot.mjs';\n"+
    "export {suggestedCatchId} from './src/d6-direct-catch-editor.mjs';"},
@@ -46,6 +49,38 @@ test('L01 normalized runtime schema, preview, links, media and snapshot version 
   for(const [domain,ids] of Object.entries(runtime.D6_NORMALIZED_IDS))
    assert(runtime.verifyD6OriginalIds(domain,ids.map(id=>({id}))));
   assert(!runtime.verifyD6OriginalIds('kb',runtime.D6_ORIGINAL_IDS.kb.map(id=>({id}))));
+  // #614: retain historical ledger, accept both approved retirements and
+  // each intermediate state, but not any other missing original identity.
+  const originalKB=runtime.D6_NORMALIZED_IDS.kb;
+  assert.equal(originalKB.length,60);
+  assert.deepEqual(runtime.D6_RETIRED_KB_IDS,['lake-cle-elum','lake-chelan']);
+  assert.deepEqual(runtime.D6_MIGRATED_MINIMUMS,{gear:100,kb:58,catches:12});
+  const retainedKB=originalKB.filter(id=>!runtime.D6_RETIRED_KB_IDS.includes(id));
+  assert.equal(retainedKB.length,58);
+  for(const ids of [originalKB,originalKB.filter(id=>id!=='lake-cle-elum'),
+    originalKB.filter(id=>id!=='lake-chelan'),retainedKB]){
+   assert(runtime.verifyD6OriginalIds('kb',ids.map(id=>({id}))));
+  }
+  assert(!runtime.verifyD6OriginalIds('kb',
+   [...retainedKB.slice(1),'unrelated-new-record'].map(id=>({id}))));
+  assert(!runtime.verifyD6OriginalIds('kb',retainedKB.slice(1).map(id=>({id}))));
+  // Normalized Worker collection and browser client must share the floor.
+  const rows=retainedKB.map(id=>({id,revision:1,record_json:JSON.stringify({
+   id,name:id,type:'gear-guides',content:'KB/Gear-Guides/content/'+id+'.md',
+  }),content_text:'Fixture article.'}));
+  const origin='https://fishing.example.invalid';
+  const service=runtime.createD6DirectKBService({
+   origin,csrfKey:'S'.repeat(64),enabled:()=>true,AUTH_DB:{prepare(){}},
+   CONTENT_DB:{prepare(){return {all:async()=>({results:rows})};}},
+  });
+  const client=runtime.createD6DirectKBClient({
+   root:origin+'/fishing/',enabled:()=>true,online:()=>true,
+   request:(url,options)=>service.handle(new Request(url,options)),
+  });
+  assert.equal((await client.list()).length,58);
+  rows.pop();
+  assert.equal((await service.handle(new Request(origin+'/api/v3/content/kb'))).status,503);
+  await assert.rejects(client.list(),e=>e.code==='UNAVAILABLE');
   const snapshot={format:'fishing-content-snapshot-v1',schemaVersions:{gear:2,kb:2,catches:2}};
   assert.equal(runtime.D6_CONTENT_READER_VERSION,2);
   assert(runtime.isD6CurrentContentSnapshotCompatible({...snapshot,readerCompatibility:{min:2,max:2}}));

@@ -5,6 +5,7 @@
  */
 import Ajv2020 from 'ajv/dist/2020.js';
 import {schema} from '../src/content-schema.mjs';
+import {D6_MIGRATED_MINIMUMS} from '../src/d6-catalog-invariants.mjs';
 import {narrativePath} from '../src/d6-v3-content-paths.mjs';
 import {saveD6ContentRevision} from './d6-content-save-transaction.mjs';
 import {createD2UnifiedOwnerSession}
@@ -76,7 +77,7 @@ export function createD6DirectKBService({
     const result=await CONTENT_DB.prepare(
      'SELECT id,revision,record_json,content_text FROM d6_kb_records ORDER BY id'
     ).all();
-    if(!Array.isArray(result?.results)||result.results.length<60)
+    if(!Array.isArray(result?.results)||result.results.length<D6_MIGRATED_MINIMUMS.kb)
      return fail(503,'KB_MIGRATION_INCOMPLETE');
     const ids=new Set(),items=[];
     for(const row of result.results){

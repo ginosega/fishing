@@ -41,7 +41,7 @@ const other=Buffer.from('unlinked private original');
 const otherHash=createHash('sha256').update(other).digest('hex');
 const otherKey='staged/v1/sha256/'+otherHash;
 const sqlQuote=s=>"'"+String(s).replaceAll("'","''")+"'";
-function normalizedFixture({privateOriginal=false,broken=false}={}){
+function normalizedFixture({privateOriginal=false,broken=false,retireLocations=false,omitOther=false,linkRetired=false}={}){
  const sql=[
  'CREATE TABLE d6_gear_records (id TEXT PRIMARY KEY,revision INTEGER,record_json TEXT,notes_text TEXT);',
  'CREATE TABLE d6_kb_records (id TEXT PRIMARY KEY,revision INTEGER,record_json TEXT,content_text TEXT);',
@@ -56,10 +56,12 @@ function normalizedFixture({privateOriginal=false,broken=false}={}){
  for(const domain of ['gear','kb','catches']){
   const table=domain==='gear'?'d6_gear_records':domain==='kb'?'d6_kb_records':'d6_catch_records';
   for(const id of D6_NORMALIZED_IDS[domain]){
+   if(domain==='kb'&&retireLocations&&['lake-cle-elum','lake-chelan'].includes(id))continue;
+   if(domain==='kb'&&omitOther&&id==='lake-washington')continue;
    let record,markdown='';
    if(domain==='gear'){
     record={id,name:'Fixture '+id,category:'equipment',type:'Kayaks',specifications:[],links:[],notes:'Gear/Equipment/content/'+id+'.md'};
-    if(id===gearID){record.picture={src:cover}; if(broken)markdown='[Missing](kb://missing-record)';}
+    if(id===gearID){record.picture={src:cover}; if(broken)markdown='[Missing](kb://missing-record)'; if(linkRetired)markdown='[Retired](kb://lake-chelan)';}
    }else if(domain==='kb'){
     record={id,name:'Fixture '+id,type:'gear-guides',content:'KB/Gear-Guides/content/'+id+'.md'};
    }else record={id,date:'2026-11-20',notes:'Catches/content/'+id+'.md'};
@@ -77,6 +79,11 @@ test('maintenance uses actual normalized production graph and rejects broken con
  assert.deepEqual([g.counts.d6_gear_records,g.counts.d6_kb_records,g.counts.d6_catch_records],[100,60,12]);
  assert.equal(g.graph.images[0].sha256,digest);
  await assert.rejects(inspectGraph(normalizedFixture({broken:true})),/Invalid Markdown link/);
+ const retired=await inspectGraph(normalizedFixture({retireLocations:true}));
+ assert.equal(retired.counts.d6_kb_records,58);
+ assert.equal(retired.graph.counts.kb,58);
+ await assert.rejects(inspectGraph(normalizedFixture({omitOther:true})),/Original kb identities missing/);
+ await assert.rejects(inspectGraph(normalizedFixture({retireLocations:true,linkRetired:true})),/Invalid Markdown link/);
 });
 test('maintenance produces full recovery stage despite R2-only candidates, but withholds non-public registered originals',async()=>{
  const temp=await mkdtemp(join(tmpdir(),'fish-maint-'));
