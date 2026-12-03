@@ -266,10 +266,10 @@ test('M03 Notes derivative displays but clicking opens the original',()=>{
  bindMarkdownPictureViewer(article,{
   references:parsed.references,
   resolveAsset:()=> 'https://example.test/api/v3/media/live/KB/Knots/assets/step-01.jpg',
-  resolveThumbnail:()=> 'https://example.test/api/v3/media/thumb/KB/Knots/assets/step-01.jpg',
+  resolveThumbnail:()=> 'https://example.test/api/v3/media/notes-thumb/KB/Knots/assets/step-01.jpg',
   openViewer:(...args)=>{opened=args;},
  });
- assert.equal(imageNode.src,'https://example.test/api/v3/media/thumb/KB/Knots/assets/step-01.jpg');
+ assert.equal(imageNode.src,'https://example.test/api/v3/media/notes-thumb/KB/Knots/assets/step-01.jpg');
  imageNode.replacement.handlers.click();
  assert.equal(opened[0],'https://example.test/api/v3/media/live/KB/Knots/assets/step-01.jpg');
  imageNode.handlers.error();
@@ -281,7 +281,7 @@ test('M03 foreign Notes derivative URL is never displayed',()=>{
  bindMarkdownPictureViewer(article,{
   references:parsed.references,
   resolveAsset:()=> 'https://example.test/original.jpg',
-  resolveThumbnail:()=> 'https://evil.example/api/v3/media/thumb/KB/Knots/assets/step-01.jpg',
+  resolveThumbnail:()=> 'https://evil.example/api/v3/media/notes-thumb/KB/Knots/assets/step-01.jpg',
   openViewer:()=>{},
  });
  assert.equal(imageNode.src,'https://example.test/original.jpg');
@@ -311,7 +311,7 @@ test('M03 Preview uses original to open the viewer, WebP only inline',()=>{
  const parsed=parsedMarkdown('![Old fish](../assets/step-01.jpg "viewer-thumb: Saved picture")');
  const {article,imageNode}=fixture({src:parsed.references[0].target,alt:'Old fish'});
  const original='https://example.test/api/v3/media/live/KB/Knots/assets/step-01.jpg';
- const thumb='https://example.test/api/v3/media/thumb/KB/Knots/assets/step-01.jpg';
+ const thumb='https://example.test/api/v3/media/notes-thumb/KB/Knots/assets/step-01.jpg';
  let opened=null;
  bindMarkdownPictureViewer(article,{
   references:parsed.references,

@@ -19,7 +19,7 @@ test('M03 unsaved image preview remains entirely local at compact render size',(
  assert.equal(notesPreviewSource(ref,{staged:new Map([[path,{url:'blob:staged-photo'}]])}),'blob:staged-photo');
  const saved=notesPreviewSource(ref,{staged:new Map(),knownPaths:new Set([path]),
   resolveSavedAsset:()=> 'https://example.test/api/v3/media/live/photo.png',
-  resolveSavedThumbnail:()=> 'https://example.test/api/v3/media/thumb/photo.png',
+  resolveSavedThumbnail:()=> 'https://example.test/api/v3/media/notes-thumb/photo.png',
  });
- assert.equal(saved,'https://example.test/api/v3/media/thumb/photo.png');
+ assert.equal(saved,'https://example.test/api/v3/media/notes-thumb/photo.png');
 });

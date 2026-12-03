@@ -1190,7 +1190,7 @@ test('item display boundary: exact 500 KiB original, 500 KiB + 1 thumbnail; sepa
  const svc=a.f.live({enabled:()=>true,thumbnailEnabled:()=>true,
   IMAGES:itemImages((transform,output)=>{
    transforms++;
-   assert.deepEqual(transform,{width:600,height:460,fit:'scale-down'});
+   assert.deepEqual(transform,{width:1200,height:920,fit:'scale-down'});
    assert.deepEqual(output,{format:'image/webp',quality:85,anim:false});
   })});
  let response=await svc.handle(new Request(a.item));
@@ -1200,21 +1200,25 @@ test('item display boundary: exact 500 KiB original, 500 KiB + 1 thumbnail; sepa
  const large=a.replace(512001);
  response=await svc.handle(new Request(a.item));
  assert.equal(response.status,200);
- assert.equal(response.headers.get('ETag'),'"'+large.hash+'-item600x460-q85-v1"');
+ assert.equal(response.headers.get('ETag'),'"'+large.hash+'-item1200x920-q85-v2"');
  assert.equal(response.headers.get('Content-Type'),'image/webp');
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),itemWebp);
  assert.equal(transforms,1);
  const etag=response.headers.get('ETag');
+ response=await svc.handle(new Request(a.item,{headers:{'If-None-Match':'"'+large.hash+'-item600x460-q85-v1"'}}));
+ assert.equal(response.status,200,'lower-resolution item cache is invalidated');
+ assert.equal(response.headers.get('ETag'),etag);
+ assert.equal(transforms,2);
  response=await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}));
- assert.equal(response.status,304);assert.equal(transforms,1);
+ assert.equal(response.status,304);assert.equal(transforms,2);
  response=await svc.handle(new Request(a.full));
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),large.bytes);
- assert.equal(transforms,1);
+ assert.equal(transforms,2);
  const small=a.replace(100);
  response=await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}));
  assert.equal(response.status,200);
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),small.bytes);
- assert.equal(transforms,1);
+ assert.equal(transforms,2);
  a.f.sqlite.prepare('DELETE FROM d6_media_refs WHERE logical_path=?').run(a.path);
  assert.equal((await svc.handle(new Request(a.item,{headers:{'If-None-Match':etag}}))).status,404);
 });
@@ -1264,4 +1268,52 @@ test('item resolver is separately routed and remains bounded by approved live pa
  assert.equal(resolver.resolveItemPicture('Gear/Unknown/unknown.png'),null);
  mode='Work Offline';
  assert.equal(resolver.resolveItemPicture(a.path),null);
+});
+
+test('higher-resolution Notes and unchanged card profiles share only verified originals, never cache identity',async()=>{
+ const a=itemFixture(512001,{noteOnly:true});
+ const card=a.full.replace('/live/','/thumb/');
+ const notes=a.full.replace('/live/','/notes-thumb/');
+ const calls=[];
+ const svc=a.f.live({enabled:()=>true,thumbnailEnabled:()=>true,
+  IMAGES:itemImages((transform,output)=>calls.push({transform,output}))});
+ assert.equal((await a.f.live({enabled:()=>true}).handle(new Request(notes))).status,503);
+ let res=await svc.handle(new Request(card));
+ assert.equal(res.status,200);
+ const cardTag=res.headers.get('ETag');
+ assert.equal(cardTag,'"'+a.original.hash+'-card512x270-v1"');
+ res=await svc.handle(new Request(notes,{headers:{'If-None-Match':cardTag}}));
+ assert.equal(res.status,200);
+ const notesTag=res.headers.get('ETag');
+ assert.equal(notesTag,'"'+a.original.hash+'-notes1024x540-q85-v1"');
+ assert.deepEqual(calls,[
+  {transform:{width:512,height:270,fit:'scale-down'},output:{format:'image/webp',quality:80,anim:false}},
+  {transform:{width:1024,height:540,fit:'scale-down'},output:{format:'image/webp',quality:85,anim:false}},
+ ]);
+ assert.equal((await svc.handle(new Request(notes,{headers:{'If-None-Match':notesTag}}))).status,304);
+ assert.equal(calls.length,2);
+ for(const [url,init,status] of [
+  [notes+'?width=10',{},404],[notes,{method:'POST'},405],
+  [notes,{headers:{'Sec-Fetch-Site':'cross-site'}},403],
+  [notes.replace('tiny.png','unknown.png'),{},404],
+ ])assert.equal((await svc.handle(new Request(url,init))).status,status);
+ const original=await svc.handle(new Request(a.full));
+ assert.deepEqual(new Uint8Array(await original.arrayBuffer()),a.original.bytes);
+ a.f.sqlite.prepare('DELETE FROM d6_media_refs WHERE logical_path=?').run(a.path);
+ assert.equal((await svc.handle(new Request(notes,{headers:{'If-None-Match':notesTag}}))).status,404);
+ assert.equal(calls.length,2);
+});
+test('Notes resolver uses its own fixed profile with unchanged verified-path and offline gates',()=>{
+ const path=pathOf('gear'),published=new Set([path]);
+ let enabled=false,mode='Automatic';
+ const resolver=createD6ContentImageResolver({root:origin+'/fishing/',
+  enabled:()=>true,readingMode:()=>mode,publishedPaths:published,
+  thumbnailEnabled:()=>enabled});
+ assert.equal(resolver.resolveNotesThumbnail(path),null);
+ enabled=true;
+ assert.equal(resolver.resolveNotesThumbnail(path),origin+'/api/v3/media/notes-thumb/'+encodedPath(path));
+ assert.equal(resolver.resolveThumbnail(path),origin+'/api/v3/media/thumb/'+encodedPath(path));
+ assert.equal(resolver.resolveNotesThumbnail('Gear/Unknown/missing.png'),null);
+ mode='Work Offline';
+ assert.equal(resolver.resolveNotesThumbnail(path),null);
 });

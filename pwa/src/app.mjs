@@ -64,7 +64,7 @@ export async function bootstrap({root,release},{v3=null}={}){
   return thumb?new URL('card-thumbnails/'+encodedPath(thumb),base).href:asset(file);
  };
  const notesThumbnail=file=>liveMedia&&v3?.thumbnailReadApproved===true?
-  liveMedia.resolveThumbnail(file):null;
+  liveMedia.resolveNotesThumbnail(file):null;
  const itemPicture=file=>liveMedia&&v3?.thumbnailReadApproved===true?
   liveMedia.resolveItemPicture(file):image(file);
  const context={root,base,release,manifest,data,maps,asset,thumbnail,image,notesThumbnail,itemPicture,
