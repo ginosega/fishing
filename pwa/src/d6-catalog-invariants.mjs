@@ -2,7 +2,13 @@
  * Migration counts are lower bounds, not permanent maximums.
  * UI verifies historic IDs while the offline snapshot is frozen.
  */
-export const D6_MIGRATED_MINIMUMS=Object.freeze({gear:100,kb:60,catches:12});
+import {NORMALIZED_V3} from './taxonomy.mjs';
+// Owner-approved retirement of these two normalized KB locations only (#614).
+// Historical migration fixtures still require all original records.
+export const D6_RETIRED_KB_IDS=Object.freeze(['lake-cle-elum','lake-chelan']);
+export const D6_MIGRATED_MINIMUMS=Object.freeze({
+ gear:100,kb:60-(NORMALIZED_V3?D6_RETIRED_KB_IDS.length:0),catches:12,
+});
 const ID=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export function validD6Catalog(domain,{items,count,requiredIds}={}){
  const minimum=D6_MIGRATED_MINIMUMS[domain];
