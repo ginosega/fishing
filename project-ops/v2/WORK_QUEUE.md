@@ -76,9 +76,9 @@ Next safe action: V3 development remains closed. December approved orphan cleanu
 
 ## V3 maintenance — image thumbnails, upload limits and Picture Viewer (#605)
 
-State: software accepted — production #611; owner approved closeout and site-specific device cleanup; receipts pending.
+State: closed — software and local cleanup accepted; production #611; #605 closed.
 Owner: project owner / assistant implementer
-Next safe action: protected governance reconciliation, close #605; owner removes temporary checkout and site data on both PCs and Pixel, preserving unsaved drafts before clearing and retaining downloaded originals/candidates. Reinstall/prepare offline library only when desired. No maintenance audit/backup or further software changes authorized.
+Next safe action: none for this workstream. Owner-confirmed cleanup 5/5 PASS: deployment checkout removed, both Windows PCs and Android Chrome cleared, Android Edge cleared/absent. Downloaded originals/candidates retained; prepare offline library only when desired. No maintenance audit/backup or further software changes authorized.
 Acceptance: #607–608 item >500 KiB uses on-demand 1200×920 WebP q85, opt-in Notes 1024×540 q85, cards unchanged 512×270 q80; fixed display caps, small originals, viewer full originals, no persisted derivatives. #609 static JPEG/PNG/WebP ≤12,000 px each axis, ≤100 MP and unchanged 10 MiB; animation/GIF old dimensions retained. #610–611 anchored cursor/pinch, nominal 10× fixed-reference cap with at least native scale, resize preservation, frame-coalesced compositing, scoped native mouse-drag prevention; no tiling. Real 12,000×8,223 WebP accepted Windows/Android online/offline, #611 Windows 6/6 and final 12/12; CI 442/442 + Chromium 7/7. Qualitative, not quantitative performance acceptance.
 Independent owner work: manual candidate review/replacement, originals retained; offline update reuses unchanged verified bytes and prunes retired generations. Orphan cleanup and complete backup only if separately requested/approved. Tiling reconsider only if practical performance proves inadequate.
 Evidence: [#605](https://github.com/ginosega/fishing/issues/605) · [REL-010](decisions/topics/offline-reliability.md) · [UX-011](decisions/topics/editor-ux.md) · [#611](https://github.com/ginosega/fishing/pull/611).
