@@ -1,4 +1,5 @@
 import {safePath,sha256,assert} from './shared.mjs';
+import {imageDimensionsAllowed,IMAGE_DIMENSION_MESSAGE} from './image-dimension-policy.mjs';
 const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif'};
 const magic=bytes=>{
  const b=bytes;const signature=(...values)=>values.every((v,i)=>b[i]===v);
@@ -28,7 +29,7 @@ export async function validateBrowserImage(file){
     const frame=result.image;
     try{
      width=frame.displayWidth;height=frame.displayHeight;
-     assert(width>0&&height>0&&width<=6000&&height<=6000&&width*height<=36000000,'Image exceeds the 6000px/36MP limit.');
+     assert(imageDimensionsAllowed(width,height,{bytes,mime:type,frames}),IMAGE_DIMENSION_MESSAGE);
      assert(width*height*frames<=512000000,'Image animation exceeds the decode budget.');
     }finally{frame.close();}
    }
@@ -36,7 +37,7 @@ export async function validateBrowserImage(file){
  }else{
   if(type==='image/gif'||type==='image/webp')throw new Error('This browser cannot fully validate animated images. Use a browser with ImageDecoder support or upload the original directly to the repository for build validation.');
   const bitmap=await createImageBitmap(new Blob([bytes],{type}));
-  try{width=bitmap.width;height=bitmap.height;assert(width>0&&height>0&&width<=6000&&height<=6000&&width*height<=36000000,'Image exceeds the 6000px/36MP limit.');}
+  try{width=bitmap.width;height=bitmap.height;assert(imageDimensionsAllowed(width,height,{bytes,mime:type,frames}),IMAGE_DIMENSION_MESSAGE);}
   finally{bitmap.close();}
  }
  return {name:file.name,bytes:file.size,sha256:await sha256(bytes),width,height,frames};

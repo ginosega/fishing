@@ -7,6 +7,7 @@
  * this service can be enabled or deployed. Never fall back to GitHub writes.
  */
 import {safePath,ID_PATTERN} from '../src/shared.mjs';
+import {imageDimensionsAllowed} from '../src/image-dimension-policy.mjs';
 import {validateD6MediaOwnerPath} from '../src/d6-content-media-contract.mjs';
 import {createD2UnifiedOwnerSession}
  from './auth/d2-unified-owner-session.mjs';
@@ -174,9 +175,7 @@ export async function validateD6MediaBytes({bytes,contentType,expectedSha256}={}
  failCheck(shaRE.test(expectedSha256??''),'SHA-256 declaration');
  failCheck(signature(bytes,contentType),'magic bytes');
  const [width,height]=dimensions(bytes,contentType);
- failCheck(Number.isSafeInteger(width)&&Number.isSafeInteger(height)&&
-  width>0&&height>0&&width<=6000&&height<=6000&&
-  width*height<=36000000,'image dimensions');
+ failCheck(imageDimensionsAllowed(width,height,{bytes,mime:contentType}),'image dimensions');
  if(contentType==='image/gif')validateD6GifFrameStructure(bytes,width,height);
  const sha256=await digest(bytes);
  failCheck(sha256===expectedSha256,'SHA-256 mismatch');
