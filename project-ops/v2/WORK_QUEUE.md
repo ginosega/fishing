@@ -36,7 +36,7 @@ Owner: assistant; checkpoint semantic review (scheduled backstop unverified)
 Next safe action: Run bounded semantic review at each major V3 decision, milestone and release/owner-acceptance checkpoint. Prior weekly Fishing Semantic Audit was not found in current task list (Nov 26); scheduled backstop availability unverified, do not claim it is active or create another task without approval. Propose protected in-place governance corrections when evidence shows drift. [Owner-approved maintenance design](https://github.com/ginosega/fishing/issues/377#issuecomment-7201998967).
 Prerequisites: [SEMANTIC_AUDIT_SOP.md](SEMANTIC_AUDIT_SOP.md) and available connected GitHub source; never treat inaccessible GitHub or unverified provider state as an audit PASS.
 Acceptance: Dated evidence-linked audit summary after successful scheduled/checkpoint review; source, CI, hosted deployment, owner field acceptance and decision supersession remain accurately differentiated; verified corrections use the protected governance branch.
-Evidence: [Audit procedure](SEMANTIC_AUDIT_SOP.md) and [validator](VALIDATION_RUNBOOK.md). Nov 28 UTC checkpoint reconciliation: verified PR #599 exact-head fast/full CI and identical merged source tree; owner-reported production deployment, corrected canonical-index hosted byte verification and 4/4 targeted visual acceptance. [Receipt](https://github.com/ginosega/fishing/pull/599#issuecomment-7234789095). No independent weekly-audit claim.
+Evidence: [Audit SOP](SEMANTIC_AUDIT_SOP.md) · [validator](VALIDATION_RUNBOOK.md). Dec 3 UTC: #615 exact-head CI and identical merged tree verified; #614 owner-reported hosted/deletion/field/cleanup PASS. [Receipt](https://github.com/ginosega/fishing/issues/614). Scheduled backstop unverified.
 
 ## FISH-TODO-118 — Fishing Companion V3 continuation
 
@@ -44,7 +44,7 @@ State: closed
 Owner: project owner / assistant implementer
 Prerequisites: Default-main router and protected governance state; accepted requirements, technical design and bounded decisions; prior D5/private and D6/Stage A evidence verified; separate provider activation approvals retained.
 Acceptance: Under [ADR-0011](decisions/records/ADR-0011.md) and owner-approved [ADR-0012](decisions/records/ADR-0012.md), preserve approved Gear/KB/Catch UX, anonymous published D1 records+Markdown and referenced media, explicit anonymous offline preparation (SEC-001), owner-only revision-safe authoring, one private R2 historical/new image store, unified Save, independently verified current-content Work Offline snapshots, safe drafts, reconciled data/media, Edge/Android acceptance and separate public cutover. **Full stable-ID scope and acceptance obligations: [FISH-TODO-118 consolidation ledger](FISH-TODO-118_CONSOLIDATION_SCOPE.md).** The original per-edit GitHub publishing pathway remains superseded.
-Next safe action: V3 development remains closed. December approved orphan cleanup and complete manual backup PASS: [postflight](https://github.com/ginosega/fishing/issues/593#issuecomment-7329748969), 199 records, 320 verified originals, zero candidates/errors; private recovery folder deletion owner-confirmed. Dec 2 owner ends unresolved scheduler investigation and elects manual-only maintenance; [PR #603](https://github.com/ginosega/fishing/pull/603) removes monthly trigger and temporary probe on protected merge. No monitor, keepalive or escalation. Owner runs complete mode about monthly when content changes and as needed, audit mode for orphan review; exact approval before deletion. [Maintenance guide](https://github.com/ginosega/fishing/blob/main/backups/README.md) · [Orphan cleanup prompt](https://github.com/ginosega/fishing/blob/main/backups/ORPHAN_CLEANUP_PROMPT.md). Last fully field-accepted software: [PR #599](https://github.com/ginosega/fishing/pull/599#issuecomment-7234789095). Thumbnail enhancement status: #605 below.
+Next safe action: V3 development closed; current production [#615](https://github.com/ginosega/fishing/pull/615). [Dec 1 backup/audit](https://github.com/ginosega/fishing/issues/593#issuecomment-7329748969) PASS (dated checkpoint). [#603](https://github.com/ginosega/fishing/pull/603) manual-only; scheduler investigation unresolved. No monitor/keepalive/escalation. Complete about monthly when content changes/as needed; audit for orphan review; exact deletion approval. [Guide](https://github.com/ginosega/fishing/blob/main/backups/README.md) · [Cleanup prompt](https://github.com/ginosega/fishing/blob/main/backups/ORPHAN_CLEANUP_PROMPT.md).
 
 **A01.5 COMPLETE.** [Production field acceptance](https://github.com/ginosega/fishing/issues/377#issuecomment-7184493713): 23 PASS, 0 FAIL, two owner-waived Android cases. [Ledger](FISH-TODO-118_CONSOLIDATION_SCOPE.md) contains the source, CI and hosted evidence.
 
@@ -76,12 +76,21 @@ Next safe action: V3 development remains closed. December approved orphan cleanu
 
 ## V3 maintenance — image thumbnails, upload limits and Picture Viewer (#605)
 
-State: closed — software and local cleanup accepted; production #611; #605 closed.
+State: closed — software and cleanup accepted at #611; current production #615.
 Owner: project owner / assistant implementer
 Next safe action: none for this workstream. Owner-confirmed cleanup 5/5 PASS: deployment checkout removed, both Windows PCs and Android Chrome cleared, Android Edge cleared/absent. Downloaded originals/candidates retained; prepare offline library only when desired. No maintenance audit/backup or further software changes authorized.
 Acceptance: #607–608 item >500 KiB uses on-demand 1200×920 WebP q85, opt-in Notes 1024×540 q85, cards unchanged 512×270 q80; fixed display caps, small originals, viewer full originals, no persisted derivatives. #609 static JPEG/PNG/WebP ≤12,000 px each axis, ≤100 MP and unchanged 10 MiB; animation/GIF old dimensions retained. #610–611 anchored cursor/pinch, nominal 10× fixed-reference cap with at least native scale, resize preservation, frame-coalesced compositing, scoped native mouse-drag prevention; no tiling. Real 12,000×8,223 WebP accepted Windows/Android online/offline, #611 Windows 6/6 and final 12/12; CI 442/442 + Chromium 7/7. Qualitative, not quantitative performance acceptance.
 Independent owner work: manual candidate review/replacement, originals retained; offline update reuses unchanged verified bytes and prunes retired generations. Orphan cleanup and complete backup only if separately requested/approved. Tiling reconsider only if practical performance proves inadequate.
 Evidence: [#605](https://github.com/ginosega/fishing/issues/605) · [REL-010](decisions/topics/offline-reliability.md) · [UX-011](decisions/topics/editor-ux.md) · [#611](https://github.com/ginosega/fishing/pull/611).
+
+## V3 maintenance — retire two KB locations (#614)
+
+State: closed
+Owner: project owner / assistant implementer
+Next safe action: none; no additional deployment, orphan cleanup or backup authorized.
+Prerequisites: Approved #615 release, incoming links resolved, verified recovery export.
+Acceptance: Exact two-row D1 deletion, no other changes; graph PASS. Owner 11/11 field and 3/3 cleanup PASS Dec 3 UTC. No R2 deletion; six preexisting unlinked originals outside scope. Retention exception CNT-010.
+Evidence: [#614 receipt](https://github.com/ginosega/fishing/issues/614) · [#615](https://github.com/ginosega/fishing/pull/615) · [CNT-010](decisions/topics/content-and-gear.md).
 
 ## Independent fishing equipment and editorial backlog
 
