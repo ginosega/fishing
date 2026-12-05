@@ -17,55 +17,61 @@ md.renderer.rules.table_open=(tokens,i,options,env,self)=>
 md.renderer.rules.table_close=(tokens,i,options,env,self)=>
  self.renderToken(tokens,i,options)+'</div>';
 
-// Pipe tables contain inline Markdown, not block lists. Recognize only
-// br separators during a cell-specific inline parse; arbitrary HTML stays
-// disabled. The inline parser consumes code spans and escapes before this rule.
+// Pipe tables contain inline Markdown, not block lists or paragraphs.
+// Recognize only fixed br/p separators during a cell-specific inline parse;
+// arbitrary HTML stays disabled. Code spans and escapes consume literals first.
+const tableBreakPattern=/^(?:<\/?br\s*\/?>|<p\s*>)/i;
 md.inline.ruler.before('html_inline','notes_table_break',(state,silent)=>{
  if(!state.env.notesTableBreaks||state.src.charCodeAt(state.pos)!==60)return false;
- const match=/^<\/?br\s*\/?>/i.exec(state.src.slice(state.pos));
+ const match=tableBreakPattern.exec(state.src.slice(state.pos));
  if(!match)return false;
- if(!silent)state.push('notes_table_break','',0);
+ if(!silent)state.push('notes_table_break','',0).content= /^<p/i.test(match[0])?'paragraph':'line';
  state.pos+=match[0].length;
  return true;
 });
 
-function inlineTableLists(tokens,env){
+function inlineTableFormatting(tokens,env){
  let inCell=false;
  for(const token of tokens){
   if(token.type==='th_open'||token.type==='td_open')inCell=true;
   else if(token.type==='th_close'||token.type==='td_close')inCell=false;
-  if(!inCell||token.type!=='inline'||!/<\/?br\s*\/?>/i.test(token.content))continue;
+  if(!inCell||token.type!=='inline'||!/<\/?br\s*\/?>|<p\s*>/i.test(token.content))continue;
   const parsed=md.parseInline(token.content,{...env,notesTableBreaks:true})[0].children;
-  const fragments=[[]];
+  const fragments=[{before:null,items:[]}];
   let depth=0,unsupported=false;
   for(const child of parsed){
    if(child.type==='notes_table_break'){
     // Never split a link, emphasis span or other open inline construct.
     if(depth!==0){unsupported=true;break;}
-    fragments.push([]);
+    fragments.push({before:child.content,items:[]});
    }else{
-    fragments.at(-1).push(child);
+    fragments.at(-1).items.push(child);
     depth+=child.nesting;
    }
   }
   if(unsupported||fragments.length<2)continue;
-  const parts=fragments.map(items=>{
+  const parts=fragments.map(({before,items})=>{
    if(items[0]?.type==='text')items[0].content=items[0].content.trimStart();
    if(items.at(-1)?.type==='text')items.at(-1).content=items.at(-1).content.trimEnd();
-   return items.filter(t=>t.type!=='text'||t.content!=='');
-  }).filter(items=>items.length);
-  const marker=items=>items[0]?.type==='text'?
+   return {before,items:items.filter(t=>t.type!=='text'||t.content!=='')};
+  }).filter(part=>part.items.length);
+  if(!parts.length)continue;
+  // A paragraph separator explicitly starts prose, even if it starts with
+  // a list-like prefix. A line separator retains the established list syntax.
+  const marker=({before,items})=>before!=='paragraph'&&items[0]?.type==='text'?
    /^([-*+]|\d+[.)])\s+/.exec(items[0].content):null;
-  if(!parts.some(items=>marker(items)))continue;
+  const blocks=parts.some(part=>marker(part)||part.before==='paragraph');
   // Fixed application-authored tags only. Keep the original Markdown tokens
   // for text, links and images so the normal validation walk sees all of them.
   const html=content=>{const t=new token.constructor('html_inline','',0);
    t.content=content;return t;};
   const children=[];
-  let list=null;
-  const close=()=>{if(list){children.push(html('</'+list+'>'));list=null;}};
-  for(const items of parts){
-   const match=marker(items);
+  let list=null,prose=false;
+  const closeList=()=>{if(list){children.push(html('</'+list+'>'));list=null;}};
+  const closeProse=()=>{if(prose){if(blocks)children.push(html('</p>'));prose=false;}};
+  for(const part of parts){
+   const {before,items}=part;
+   const match=marker(part);
    if(match){
     items[0].content=items[0].content.slice(match[0].length);
     if(!items[0].content)items.shift();
@@ -75,20 +81,25 @@ function inlineTableLists(tokens,env){
    const note=list&&items[0]?.type==='strong_open'&&items[1]?.type==='text'&&
     /^note:\s*$/i.test(items[1].content)&&items[2]?.type==='strong_close';
    if(match&&!note){
+    closeProse();
     const tag=/^\d/.test(match[1])?'ol':'ul';
     const start=tag==='ol'?Number.parseInt(match[1],10):1;
     if(!Number.isSafeInteger(start)||start<1||start>9999){unsupported=true;break;}
     if(list!==tag){
-     close();list=tag;
+     closeList();list=tag;
      children.push(html('<'+tag+(tag==='ol'&&start!==1?' start="'+start+'"':'')+'>'));
     }
     children.push(html('<li>'),...items,html('</li>'));
    }else{
-    close();children.push(html('<p>'),...items,html('</p>'));
+    closeList();
+    if(before==='paragraph')closeProse();
+    if(prose)children.push(html('<br>'));
+    else{if(blocks)children.push(html('<p>'));prose=true;}
+    children.push(...items);
    }
   }
   if(unsupported)continue;
-  close();
+  closeList();closeProse();
   token.children=children;
  }
 }
@@ -124,7 +135,7 @@ export function resolveMarkdownTarget(url,{owner,maps,assetBase,pathRoutes=new M
 }
 export function parseMarkdown(text,{owner,maps,assetBase='https://example.invalid/fishing/releases/test/',exists,pathRoutes=new Map(),ownerRoute,allowMissing=false,allowMissingImages=false,viewerImages=false,resolveImage=null}={}){
  const env={},tokens=md.parse(text,env),references=[];
- inlineTableLists(tokens,env);
+ inlineTableFormatting(tokens,env);
  function walk(items){for(const token of items){
   if(token.children)walk(token.children);
   if(token.type!=='link_open'&&token.type!=='image')continue;

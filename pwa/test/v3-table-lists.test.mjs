@@ -70,7 +70,49 @@ test('Table list text still receives ordinary link/image validation and HTML esc
  assert.throws(()=>render('| Steps |\n|---|\n| Intro<br>- ![Bad](https://example.org/image.png)<br>- Second |'),/Remote or unsafe Markdown image/);
 });
 
-test('Ordinary paragraphs and code-like breaks without a table list stay unchanged',()=>{
- assert.match(render('| Text |\n|---|\n| One<br>Two |'),/<td>One&lt;br&gt;Two<\/td>/);
- assert.match(render('Normal <br> - not a table list.'),/Normal &lt;br&gt; - not a table list/);
+test('Plain table prose supports line separators and existing br variants',()=>{
+ const html=render('| Header<br> Second line |\n|---|\n| One<br> Two<br/>Three<br /> Four</br>Five |');
+ assert.match(html,/<th>Header<br>Second line<\/th>/);
+ assert.match(html,/<td>One<br>Two<br>Three<br>Four<br>Five<\/td>/);
+ assert.doesNotMatch(html,/<ul>|<ol>|&lt;\/?br/);
+});
+
+test('Table paragraph separators produce actual paragraphs with inline line breaks',()=>{
+ const html=render('| Text |\n|---|\n| **One**<br> *Two*<p> Three<br> Four<P > Five |');
+ assert.match(html,/<td><p><strong>One<\/strong><br><em>Two<\/em><\/p><p>Three<br>Four<\/p><p>Five<\/p><\/td>/);
+});
+
+test('Line and paragraph separators coexist with accepted list boundaries and bold NOTE',()=>{
+ const html=render('| Text |\n|---|\n| Intro<br> More intro<br> - First<br> - Second<br> - **NOTE:** End<br> Detail<p> New paragraph<br> 3. Third<br> 4. Fourth<p> - Prose with literal prefix<br> Next line |');
+ assert.match(html,/<td><p>Intro<br>More intro<\/p><ul><li>First<\/li><li>Second<\/li><\/ul><p><strong>NOTE:<\/strong> End<br>Detail<\/p><p>New paragraph<\/p><ol start="3"><li>Third<\/li><li>Fourth<\/li><\/ol><p>- Prose with literal prefix<br>Next line<\/p><\/td>/);
+});
+
+test('Paragraph separator closes a list; unmarked line also preserves implicit list termination',()=>{
+ const html=render('| Text |\n|---|\n| - One<br> - Two<p> New paragraph<br> Detail<br> - Three<br> Suffix<br> Last line |');
+ assert.match(html,/<td><ul><li>One<\/li><li>Two<\/li><\/ul><p>New paragraph<br>Detail<\/p><ul><li>Three<\/li><\/ul><p>Suffix<br>Last line<\/p><\/td>/);
+});
+
+test('Code spans, escaped separators, unrelated HTML, and outside-table Markdown remain literal',()=>{
+ const html=render('| Text |\n|---|\n| `<p> <br>` and \\<p> \\<br><br> Next<p> <p class="x"> <script>bad()</script> </p> |');
+ assert.match(html,/<code>&lt;p&gt; &lt;br&gt;<\/code> and &lt;p&gt; &lt;br&gt;<br>Next/);
+ assert.match(html,/&lt;p class=&quot;x&quot;&gt; &lt;script&gt;bad\(\)&lt;\/script&gt; &lt;\/p&gt;/);
+ assert.doesNotMatch(html,/<script>|<p class=/);
+ const outside=render('Normal <br> and <p> text.  \nNext line.\n\nNext paragraph.');
+ assert.match(outside,/<p>Normal &lt;br&gt; and &lt;p&gt; text\.<br\s*\/?>\nNext line\.<\/p>\n<p>Next paragraph\.<\/p>/);
+});
+
+test('Keep existing conservative handling of separators inside open inline constructs',()=>{
+ const html=render('| Text |\n|---|\n| **One<br> Two**<p> Three |');
+ assert.match(html,/<td><strong>One&lt;br&gt; Two<\/strong>&lt;p&gt; Three<\/td>/);
+});
+
+test('Table prose breaks retain reference resolution and image safety',()=>{
+ const source='| Text |\n|---|\n| [Manual][ref]<br> ![Diagram](../assets/diagram.png)<p> End |\n\n[ref]: https://example.org/manual';
+ const result=parseMarkdown(source,{
+  owner:'Gear/Equipment/content/humminbird-fish-finder.md',
+  maps:{gear:new Map(),kb:new Map(),catches:new Map()},
+ });
+ assert.deepEqual(result.references.map(x=>x.source),['https://example.org/manual','../assets/diagram.png']);
+ assert.match(result.html,/<p><a href="https:\/\/example.org\/manual"[^>]*>Manual<\/a><br><img[^>]*alt="Diagram"[^>]*><\/p><p>End<\/p>/);
+ assert.throws(()=>render('| Text |\n|---|\n| One<p> ![Bad](https://example.org/image.png) |'),/Remote or unsafe Markdown image/);
 });
