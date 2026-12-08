@@ -36,7 +36,7 @@ Owner: assistant; scheduled backstop unverified
 Next safe action: Review material decisions, milestones, release/field acceptance and substantial transfers; correct drift by protected PR. Weekly task not found Nov 26; do not rely on or recreate without approval.
 Prerequisites: [SOP](SEMANTIC_AUDIT_SOP.md), connected GitHub, credible evidence.
 Acceptance: Dated review distinguishing source/CI/provider/owner/supersession and unknowns; inaccessible evidence is not PASS.
-Evidence: [Validator](VALIDATION_RUNBOOK.md) · Dec 5 [#618](https://github.com/ginosega/fishing/issues/618) exact-head CI, matching blobs, owner receipts.
+Evidence: [Validator](VALIDATION_RUNBOOK.md) · Dec 8 [#622](https://github.com/ginosega/fishing/issues/622) exact-head CI/merged tree, owner deployment, native D1 export, field and cleanup receipts; bounded audit reconciles current state, queue and CNT-010. Independent provider access and weekly backstop unknown.
 
 ## FISH-TODO-118 — Fishing Companion V3 continuation
 
@@ -44,7 +44,7 @@ State: closed
 Owner: project owner / assistant implementer
 Prerequisites: Approved requirements/design, routed governance, separate migration/provider/cutover approvals.
 Acceptance: [ADR-0011](decisions/records/ADR-0011.md) and [ADR-0012](decisions/records/ADR-0012.md): approved Gear/KB/Catch UX, anonymous D1 records+Markdown/referenced R2 originals, explicit verified offline preparation (SEC-001), owner-only unified revision-safe Save, safe drafts, integrity, Edge/Android acceptance, separate cutover. [Full stable-ID scope/acceptance ledger](FISH-TODO-118_CONSOLIDATION_SCOPE.md). A01 production, infrastructure/integration retirement, App configuration, maintenance, exact-approved local cleanup complete. No V2 reuse/cleanup code; preserve data/drafts. M03 per-image Notes opt-in accepted; blanket conversion deferred (REL-007). No generic publisher/watchdog or speculative restarts.
-Next safe action: Production maintenance only; #619/#618 closed. Manual-only complete backup/audit about monthly when content changes/as needed; audit-only for orphan review. No concurrent editing/cleanup, auto deletion, missed-run monitor, keepalive or escalation. Exact deletion separately approved; preserve recovery evidence. [Guide](https://github.com/ginosega/fishing/blob/main/backups/README.md) · [cleanup prompt](https://github.com/ginosega/fishing/blob/main/backups/ORPHAN_CLEANUP_PROMPT.md).
+Next safe action: Production maintenance only; #619/#618 closed; #622/#623 accepted. Manual-only complete backup/audit about monthly when content changes/as needed; audit-only for orphan review. No concurrent editing/cleanup, auto deletion, missed-run monitor, keepalive or escalation. Exact deletion separately approved; preserve recovery evidence. [Guide](https://github.com/ginosega/fishing/blob/main/backups/README.md) · [cleanup prompt](https://github.com/ginosega/fishing/blob/main/backups/ORPHAN_CLEANUP_PROMPT.md).
 Evidence: [#377](https://github.com/ginosega/fishing/issues/377) · [production acceptance](https://github.com/ginosega/fishing/issues/377#issuecomment-7184493713) · [device receipt](https://github.com/ginosega/fishing/issues/377#issuecomment-7204705675) · [manual-only #603](https://github.com/ginosega/fishing/pull/603) · [Dec 1 audit](https://github.com/ginosega/fishing/issues/593#issuecomment-7329748969).
 
 ### Historical checkpoints (closed; retrieve only needed evidence)
@@ -70,6 +70,15 @@ Next safe action: None; no additional deployment, orphan cleanup or backup autho
 Prerequisites: Approved #615, incoming links resolved, verified recovery export.
 Acceptance: Exact two-row D1 deletion, graph PASS; no other changes/R2 deletion; six preexisting unlinked originals outside scope. Owner field 11/11, cleanup 3/3 Dec 3.
 Evidence: [#614](https://github.com/ginosega/fishing/issues/614) · [#615](https://github.com/ginosega/fishing/pull/615) · [CNT-010](decisions/topics/content-and-gear.md).
+
+## V3 maintenance — retire three KB rig guides (#622)
+
+State: closed
+Owner: project owner / assistant implementer
+Next safe action: None; no additional deployment, orphan cleanup or backup authorized. Notes search discussed, not approved as work.
+Prerequisites: Approved #623, incoming Markdown links resolved, verified recovery export and exclusive access.
+Acceptance: Exact three-row deletion (Flasher Rig, Inline Trolling Rig, Sliding Dropper Rig), zero remaining broken links, zero target media associations, all five postflight table digests match simulation, image graph unchanged. Two additional original IDs optional; minimum KB 56, actual 58. No R2 deletion; 14 existing unreferenced originals outside scope. Owner field 12/12 and temporary folders 4/4 removed Dec 8 UTC. Interactive deployment guard error reconciled as untracked Wrangler cache only; no tracked changes, no repeat deployment; consequential PowerShell blocks run as single script blocks.
+Evidence: [#622](https://github.com/ginosega/fishing/issues/622) · [#623](https://github.com/ginosega/fishing/pull/623) · [CNT-010](decisions/topics/content-and-gear.md).
 
 [Historical governance receipts](https://github.com/ginosega/fishing/blob/1f091332fcbd71b95734ad1bdf8b2ecd7fa488e3/project-ops/v2/WORK_QUEUE.md#L5-L39) (not current instructions).
 
