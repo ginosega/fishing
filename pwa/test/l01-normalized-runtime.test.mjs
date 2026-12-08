@@ -49,17 +49,21 @@ test('L01 normalized runtime schema, preview, links, media and snapshot version 
   for(const [domain,ids] of Object.entries(runtime.D6_NORMALIZED_IDS))
    assert(runtime.verifyD6OriginalIds(domain,ids.map(id=>({id}))));
   assert(!runtime.verifyD6OriginalIds('kb',runtime.D6_ORIGINAL_IDS.kb.map(id=>({id}))));
-  // #614: retain historical ledger, accept both approved retirements and
-  // each intermediate state, but not any other missing original identity.
+  // #614/#622: preserve the historical ledger and permit every subset of
+  // the four exact original retirements, not any other missing identity.
   const originalKB=runtime.D6_NORMALIZED_IDS.kb;
   assert.equal(originalKB.length,60);
-  assert.deepEqual(runtime.D6_RETIRED_KB_IDS,['lake-cle-elum','lake-chelan']);
-  assert.deepEqual(runtime.D6_MIGRATED_MINIMUMS,{gear:100,kb:58,catches:12});
-  const retainedKB=originalKB.filter(id=>!runtime.D6_RETIRED_KB_IDS.includes(id));
-  assert.equal(retainedKB.length,58);
-  for(const ids of [originalKB,originalKB.filter(id=>id!=='lake-cle-elum'),
-    originalKB.filter(id=>id!=='lake-chelan'),retainedKB]){
+  const retiredIDs=['lake-cle-elum','lake-chelan','flasher-rig','inline-trolling-rig'];
+  assert.deepEqual(runtime.D6_RETIRED_KB_IDS,retiredIDs);
+  assert.deepEqual(runtime.D6_MIGRATED_MINIMUMS,{gear:100,kb:56,catches:12});
+  const retainedKB=originalKB.filter(id=>!retiredIDs.includes(id));
+  assert.equal(retainedKB.length,56);
+  assert(!originalKB.includes('sliding-dropper-rig'));
+  for(let mask=0;mask<(1<<retiredIDs.length);mask++){
+   const absent=new Set(retiredIDs.filter((_,i)=>mask&(1<<i)));
+   const ids=originalKB.filter(id=>!absent.has(id));
    assert(runtime.verifyD6OriginalIds('kb',ids.map(id=>({id}))));
+   assert(runtime.verifyD6OriginalIds('kb',[...ids,'sliding-dropper-rig'].map(id=>({id}))));
   }
   assert(!runtime.verifyD6OriginalIds('kb',
    [...retainedKB.slice(1),'unrelated-new-record'].map(id=>({id}))));
@@ -77,7 +81,7 @@ test('L01 normalized runtime schema, preview, links, media and snapshot version 
    root:origin+'/fishing/',enabled:()=>true,online:()=>true,
    request:(url,options)=>service.handle(new Request(url,options)),
   });
-  assert.equal((await client.list()).length,58);
+  assert.equal((await client.list()).length,56);
   rows.pop();
   assert.equal((await service.handle(new Request(origin+'/api/v3/content/kb'))).status,503);
   await assert.rejects(client.list(),e=>e.code==='UNAVAILABLE');

@@ -26,7 +26,7 @@ export function verifyD6OriginalIds(domain,items){
  if(!original||!validD6Catalog(domain,{items,count:items?.length}))return false;
  const present=new Set(items.map(x=>x.id));
  // Keep the independently reconciled original ledger intact. Only the
- // two specifically owner-retired locations may be absent in standalone V3.
+ // specifically owner-retired original KB IDs may be absent in standalone V3.
  return original.every(id=>present.has(id)||
   (NORMALIZED_V3&&domain==='kb'&&D6_RETIRED_KB_IDS.includes(id)));
 }

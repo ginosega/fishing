@@ -3,9 +3,9 @@
  * UI verifies historic IDs while the offline snapshot is frozen.
  */
 import {NORMALIZED_V3} from './taxonomy.mjs';
-// Owner-approved retirement of these two normalized KB locations only (#614).
+// Exact owner-approved original KB retirements (#614, #622).
 // Historical migration fixtures still require all original records.
-export const D6_RETIRED_KB_IDS=Object.freeze(['lake-cle-elum','lake-chelan']);
+export const D6_RETIRED_KB_IDS=Object.freeze(['lake-cle-elum','lake-chelan','flasher-rig','inline-trolling-rig']);
 export const D6_MIGRATED_MINIMUMS=Object.freeze({
  gear:100,kb:60-(NORMALIZED_V3?D6_RETIRED_KB_IDS.length:0),catches:12,
 });
